@@ -1,69 +1,341 @@
-import Image from "next/image";
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import {
+  Cloud, Sun, CloudSun, CloudRain, CloudSnow, CloudLightning,
+  Wind, Droplets, Gauge, Eye, Sunrise, Sunset, Search,
+  MapPin, Navigation, Thermometer, Compass, Activity,
+  CalendarDays, LayoutDashboard, Map, Sparkles, Settings,
+  Bell, Menu, RefreshCw, CloudFog, Umbrella, Moon,
+  ArrowUpRight, LoaderCircle
+} from "lucide-react";
+import {
+  AreaChart, Area, XAxis, YAxis, Tooltip,
+  ResponsiveContainer, CartesianGrid
+} from "recharts";
+
+type WeatherData = {
+  city: string;
+  country: string;
+  latitude: number;
+  longitude: number;
+  timezone: string;
+  current: {
+    temperature_2m: number;
+    relative_humidity_2m: number;
+    apparent_temperature: number;
+    is_day: number;
+    precipitation: number;
+    weather_code: number;
+    wind_speed_10m: number;
+    wind_direction_10m: number;
+    surface_pressure: number;
+  };
+  hourly: {
+    time: string[];
+    temperature_2m: number[];
+    precipitation_probability: number[];
+    relative_humidity_2m: number[];
+  };
+  daily: {
+    time: string[];
+    weather_code: number[];
+    temperature_2m_max: number[];
+    temperature_2m_min: number[];
+    sunrise: string[];
+    sunset: string[];
+    uv_index_max: number[];
+    precipitation_probability_max: number[];
+  };
+};
+
+function weatherInfo(code: number, isDay = 1) {
+  if (code === 0) return { label: "Clear sky", icon: isDay ? Sun : Moon };
+  if (code <= 2) return { label: "Partly cloudy", icon: CloudSun };
+  if (code === 3) return { label: "Overcast", icon: Cloud };
+  if (code <= 48) return { label: "Foggy", icon: CloudFog };
+  if (code <= 57) return { label: "Drizzle", icon: CloudRain };
+  if (code <= 67) return { label: "Rain", icon: CloudRain };
+  if (code <= 77) return { label: "Snow", icon: CloudSnow };
+  if (code <= 82) return { label: "Rain showers", icon: CloudRain };
+  if (code <= 86) return { label: "Snow showers", icon: CloudSnow };
+  return { label: "Thunderstorm", icon: CloudLightning };
+}
+
+function dayName(date: string, index: number) {
+  if (index === 0) return "Today";
+  return new Date(date + "T12:00:00").toLocaleDateString("en", { weekday: "long" });
+}
+function hourLabel(date: string) {
+  return new Date(date).toLocaleTimeString("en", { hour: "numeric" });
+}
+function compass(deg: number) {
+  return ["N","NE","E","SE","S","SW","W","NW"][Math.round(deg / 45) % 8];
+}
 
 export default function Home() {
+  const [data, setData] = useState<WeatherData | null>(null);
+  const [city, setCity] = useState("Islamabad");
+  const [query, setQuery] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [unit, setUnit] = useState<"C" | "F">("C");
+  const [mobileMenu, setMobileMenu] = useState(false);
+  const [updated, setUpdated] = useState("");
+
+  const loadWeather = useCallback(async (place: string) => {
+    setLoading(true);
+    setError("");
+    try {
+      const geoResponse = await fetch(
+        `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(place)}&count=1&language=en&format=json`
+      );
+      if (!geoResponse.ok) throw new Error("Location search failed.");
+      const geo = await geoResponse.json();
+      const location = geo.results?.[0];
+      if (!location) throw new Error("City not found. Please try another city.");
+
+      const params = new URLSearchParams({
+        latitude: String(location.latitude),
+        longitude: String(location.longitude),
+        current: "temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m,wind_direction_10m,surface_pressure",
+        hourly: "temperature_2m,precipitation_probability,relative_humidity_2m",
+        daily: "weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max",
+        forecast_days: "7",
+        timezone: "auto"
+      });
+      const response = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`);
+      if (!response.ok) throw new Error("Weather service is temporarily unavailable.");
+      const weather = await response.json();
+      setData({
+        city: location.name,
+        country: location.country || "",
+        latitude: location.latitude,
+        longitude: location.longitude,
+        timezone: weather.timezone,
+        current: weather.current,
+        hourly: weather.hourly,
+        daily: weather.daily
+      });
+      setCity(location.name);
+      setUpdated(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Unable to load weather.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { loadWeather("Islamabad"); }, [loadWeather]);
+
+  const temperature = (value: number) =>
+    Math.round(unit === "C" ? value : value * 9 / 5 + 32);
+
+  const searchCity = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (query.trim()) {
+      loadWeather(query.trim());
+      setQuery("");
+    }
+  };
+
+  const useMyLocation = () => {
+    if (!navigator.geolocation) {
+      setError("Geolocation is not supported by this browser.");
+      return;
+    }
+    setLoading(true);
+    navigator.geolocation.getCurrentPosition(
+      async (position) => {
+        try {
+          const { latitude, longitude } = position.coords;
+          const response = await fetch(
+            `https://geocoding-api.open-meteo.com/v1/reverse?latitude=${latitude}&longitude=${longitude}&language=en&format=json`
+          );
+          const result = await response.json();
+          const name = result.results?.[0]?.name;
+          if (name) loadWeather(name);
+          else setError("Could not identify your location. Search for your city instead.");
+        } catch {
+          setError("Could not find your location.");
+          setLoading(false);
+        }
+      },
+      () => {
+        setError("Location permission was denied. You can search for a city instead.");
+        setLoading(false);
+      }
+    );
+  };
+
+  const current = data?.current;
+  const condition = current ? weatherInfo(current.weather_code, current.is_day) : null;
+  const MainIcon = condition?.icon || CloudSun;
+  const chartData = data?.hourly.time.slice(0, 24).map((time, i) => ({
+    time: hourLabel(time),
+    temp: temperature(data.hourly.temperature_2m[i]),
+    rain: data.hourly.precipitation_probability[i]
+  })) || [];
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
+    <main className="weather-shell min-h-screen">
+      <div className="mx-auto flex min-h-screen max-w-[1600px]">
+        <aside className={`${mobileMenu ? "fixed inset-y-0 left-0 z-50 flex" : "hidden"} sidebar flex-col border-r border-white/[.07] bg-[#0b1220] p-5 lg:flex`}>
+          <a href="/" className="mb-10 flex items-center gap-3 no-underline">
+            <div className="grid h-11 w-11 place-items-center rounded-2xl bg-gradient-to-br from-blue-400 to-indigo-600 shadow-lg shadow-blue-900/30">
+              <CloudSun size={25} color="white" />
+            </div>
+            <div>
+              <div className="text-lg font-bold tracking-tight text-white">WeatherWise <span className="text-blue-400">360</span></div>
+              <div className="text-[10px] tracking-[2px] text-slate-500">WEATHER INTELLIGENCE</div>
+            </div>
           </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+          <div className="mb-3 px-3 text-[10px] font-bold tracking-[2px] text-slate-600">WORKSPACE</div>
+          <nav className="flex flex-col gap-1">
+            <a className="nav-link active" href="/"><LayoutDashboard size={18}/> Overview</a>
+            <a className="nav-link" href="/forecast"><CalendarDays size={18}/> Forecast</a>
+            <a className="nav-link" href="/maps"><Map size={18}/> Weather Maps</a>
+            <a className="nav-link" href="/air-quality"><Wind size={18}/> Air Quality</a>
+            <a className="nav-link" href="/astronomy"><Sunrise size={18}/> Astronomy</a>
+            <a className="nav-link" href="/history"><Activity size={18}/> Climate History</a>
+            <a className="nav-link" href="/community"><Sparkles size={18}/> Community</a>
+          </nav>
+          <div className="mb-3 mt-9 px-3 text-[10px] font-bold tracking-[2px] text-slate-600">PREFERENCES</div>
+          <a className="nav-link" href="/settings"><Settings size={18}/> Settings</a>
+          <div className="mt-auto rounded-2xl border border-blue-400/15 bg-gradient-to-br from-blue-500/10 to-indigo-500/5 p-4">
+            <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-blue-200"><Sparkles size={16}/> Weather insights</div>
+            <p className="text-xs leading-5 text-slate-400">Smarter weather decisions start with reliable data.</p>
+            <div className="mt-3 text-[10px] text-slate-500">POWERED BY OPEN-METEO</div>
+          </div>
+          <div className="mt-5 border-t border-white/[.07] pt-4">
+            <a className="nav-link" href="/admin"><Settings size={18}/> Admin portal</a>
+          </div>
+        </aside>
+
+        <section className="content px-4 py-5 sm:px-7 lg:px-9">
+          <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <button onClick={() => setMobileMenu(!mobileMenu)} className="rounded-xl border border-white/10 p-2 text-slate-300 lg:hidden" aria-label="Toggle menu"><Menu size={20}/></button>
+              <div>
+                <div className="text-sm text-slate-400">Tuesday, December 22, 2026</div>
+                <h1 className="mt-1 text-2xl font-bold tracking-tight text-white sm:text-3xl">Weather Overview</h1>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <button onClick={() => setUnit(unit === "C" ? "F" : "C")} className="rounded-xl border border-white/10 bg-white/[.04] px-3 py-2 text-sm font-semibold text-slate-200 hover:bg-white/10">°{unit}</button>
+              <button onClick={() => data && loadWeather(data.city)} className="rounded-xl border border-white/10 bg-white/[.04] p-2.5 text-slate-300 hover:bg-white/10" aria-label="Refresh weather"><RefreshCw size={17}/></button>
+              <button className="relative rounded-xl border border-white/10 bg-white/[.04] p-2.5 text-slate-300" aria-label="Notifications"><Bell size={17}/><span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-blue-400"/></button>
+            </div>
+          </header>
+
+          <form onSubmit={searchCity} className="mb-6 flex gap-2">
+            <div className="relative flex-1">
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" size={19}/>
+              <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search any city in the world..." className="search-box w-full rounded-xl py-3.5 pl-12 pr-4 text-sm" />
+            </div>
+            <button className="primary-btn flex items-center gap-2" type="submit"><Search size={17}/><span className="hidden sm:inline">Search</span></button>
+            <button type="button" onClick={useMyLocation} className="rounded-xl border border-white/10 bg-white/[.05] px-3 text-slate-200 hover:bg-white/10" title="Use my location"><Navigation size={18}/></button>
+          </form>
+
+          {error && <div className="mb-5 rounded-xl border border-red-400/20 bg-red-500/10 p-4 text-sm text-red-200">{error}</div>}
+
+          {loading && !data ? (
+            <div className="panel flex min-h-[380px] items-center justify-center">
+              <div className="text-center"><LoaderCircle className="mx-auto mb-3 animate-spin text-blue-400" size={34}/><p className="text-sm text-slate-400">Loading live weather data...</p></div>
+            </div>
+          ) : data && current ? (
+            <>
+              <div className="panel relative mb-5 overflow-hidden p-5 sm:p-8">
+                <div className="pointer-events-none absolute -right-10 -top-24 h-72 w-72 rounded-full bg-blue-500/10 blur-3xl"/>
+                <div className="relative flex flex-wrap items-start justify-between gap-5">
+                  <div>
+                    <div className="mb-2 flex items-center gap-2 text-sm text-slate-400"><MapPin size={15} className="text-blue-400"/>{data.city}, {data.country}</div>
+                    <div className="flex items-center gap-2 text-xs text-slate-500"><span className="h-2 w-2 rounded-full bg-emerald-400"/>{data.timezone} · Live weather</div>
+                    <div className="mt-7 flex items-center gap-4">
+                      <MainIcon size={76} strokeWidth={1.3} className="text-amber-300"/>
+                      <div>
+                        <div className="text-6xl font-light tracking-tighter text-white sm:text-7xl">{temperature(current.temperature_2m)}°</div>
+                        <div className="mt-1 text-sm text-slate-300">{condition?.label}</div>
+                      </div>
+                    </div>
+                    <p className="mt-5 text-sm text-slate-400">Feels like <span className="font-semibold text-white">{temperature(current.apparent_temperature)}°</span> · Updated {updated || "just now"}</p>
+                  </div>
+                  <div className="min-w-[190px] rounded-2xl border border-white/[.07] bg-white/[.035] p-4">
+                    <div className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500">Location details</div>
+                    <div className="mb-2 flex justify-between text-xs"><span className="text-slate-400">Latitude</span><span>{data.latitude.toFixed(2)}°</span></div>
+                    <div className="mb-2 flex justify-between text-xs"><span className="text-slate-400">Longitude</span><span>{data.longitude.toFixed(2)}°</span></div>
+                    <div className="flex justify-between text-xs"><span className="text-slate-400">Timezone</span><span className="max-w-[110px] truncate">{data.timezone}</span></div>
+                    <div className="mt-4 flex items-center gap-2 text-xs text-emerald-300"><Activity size={14}/> Live data connected</div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mb-7 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {[
+                  {label:"Humidity",value:`${current.relative_humidity_2m}%`,sub:"Relative humidity",icon:Droplets},
+                  {label:"Wind speed",value:`${Math.round(current.wind_speed_10m)} km/h`,sub:`Direction ${compass(current.wind_direction_10m)}`,icon:Wind},
+                  {label:"Pressure",value:`${Math.round(current.surface_pressure)} hPa`,sub:"Surface pressure",icon:Gauge},
+                  {label:"Precipitation",value:`${current.precipitation} mm`,sub:"Current amount",icon:Umbrella}
+                ].map(item => <div className="metric-card" key={item.label}><div className="mb-4 flex items-center justify-between"><span className="text-xs text-slate-400">{item.label}</span><div className="metric-icon"><item.icon size={18}/></div></div><div className="text-2xl font-semibold text-white">{item.value}</div><div className="mt-1 text-[11px] text-slate-500">{item.sub}</div></div>)}
+              </div>
+
+              <div className="mb-5 grid grid-cols-1 gap-5 xl:grid-cols-[1.55fr_1fr]">
+                <div className="panel p-5 sm:p-6">
+                  <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+                    <div><h2 className="font-semibold text-white">Temperature forecast</h2><p className="mt-1 text-xs text-slate-500">Next 24 hours · °{unit}</p></div>
+                    <span className="rounded-lg bg-blue-400/10 px-3 py-1.5 text-xs text-blue-300">Hourly outlook</span>
+                  </div>
+                  <div className="h-[220px] w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <AreaChart data={chartData}>
+                        <defs><linearGradient id="tempFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#718bff" stopOpacity={.35}/><stop offset="95%" stopColor="#718bff" stopOpacity={0}/></linearGradient></defs>
+                        <CartesianGrid stroke="rgba(255,255,255,.06)" vertical={false}/>
+                        <XAxis dataKey="time" tick={{fill:"#7f8ca4",fontSize:10}} axisLine={false} tickLine={false} interval={3}/>
+                        <YAxis tick={{fill:"#7f8ca4",fontSize:10}} axisLine={false} tickLine={false} width={35}/>
+                        <Tooltip contentStyle={{background:"#111a2b",border:"1px solid #29364d",borderRadius:12,color:"#fff"}}/>
+                        <Area type="monotone" dataKey="temp" stroke="#8ba1ff" strokeWidth={2.5} fill="url(#tempFill)" name={`Temperature °${unit}`}/>
+                      </AreaChart>
+                    </ResponsiveContainer>
+                  </div>
+                  <div className="mt-3 grid grid-cols-4 gap-2 border-t border-white/[.07] pt-4 sm:grid-cols-6">
+                    {data.hourly.time.slice(0,6).map((time,i) => <div className="text-center" key={time}><div className="text-[10px] text-slate-500">{hourLabel(time)}</div><div className="my-2 flex justify-center text-blue-300"><CloudSun size={18}/></div><div className="text-sm font-semibold">{temperature(data.hourly.temperature_2m[i])}°</div><div className="mt-1 text-[10px] text-slate-500">{data.hourly.precipitation_probability[i]}% rain</div></div>)}
+                  </div>
+                </div>
+
+                <div className="panel p-5 sm:p-6">
+                  <div className="mb-5"><h2 className="font-semibold text-white">Weather conditions</h2><p className="mt-1 text-xs text-slate-500">Environmental indicators</p></div>
+                  <div className="space-y-5">
+                    <div className="flex items-center justify-between"><div className="flex items-center gap-3"><div className="metric-icon"><Eye size={18}/></div><div><div className="text-sm">Daylight status</div><div className="text-xs text-slate-500">{current.is_day ? "Sun is above horizon" : "Night time"}</div></div></div><span className="text-sm text-slate-300">{current.is_day ? "Day" : "Night"}</span></div>
+                    <div className="flex items-center justify-between"><div className="flex items-center gap-3"><div className="metric-icon"><Compass size={18}/></div><div><div className="text-sm">Wind direction</div><div className="text-xs text-slate-500">Compass heading</div></div></div><span className="text-sm text-slate-300">{compass(current.wind_direction_10m)} · {Math.round(current.wind_direction_10m)}°</span></div>
+                    <div className="flex items-center justify-between"><div className="flex items-center gap-3"><div className="metric-icon"><Sun size={18}/></div><div><div className="text-sm">UV index</div><div className="text-xs text-slate-500">Daily maximum</div></div></div><span className="text-sm text-slate-300">{data.daily.uv_index_max[0].toFixed(1)}</span></div>
+                    <div className="flex items-center justify-between"><div className="flex items-center gap-3"><div className="metric-icon"><Sunrise size={18}/></div><div><div className="text-sm">Sunrise</div><div className="text-xs text-slate-500">Local time</div></div></div><span className="text-sm text-slate-300">{new Date(data.daily.sunrise[0]).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}</span></div>
+                    <div className="flex items-center justify-between"><div className="flex items-center gap-3"><div className="metric-icon"><Sunset size={18}/></div><div><div className="text-sm">Sunset</div><div className="text-xs text-slate-500">Local time</div></div></div><span className="text-sm text-slate-300">{new Date(data.daily.sunset[0]).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}</span></div>
+                  </div>
+                  <div className="mt-6 rounded-xl border border-blue-400/10 bg-blue-400/[.06] p-3"><div className="flex items-center gap-2 text-xs font-semibold text-blue-200"><Sparkles size={15}/> Weather insight</div><p className="mt-2 text-xs leading-5 text-slate-400">{current.relative_humidity_2m > 75 ? "Humidity is elevated. Consider breathable clothing and stay hydrated." : current.wind_speed_10m > 25 ? "Wind conditions are breezy. Secure loose outdoor objects." : "Conditions are available for your planning. Check the hourly outlook before outdoor activities."}</p></div>
+                </div>
+              </div>
+
+              <div className="panel mb-5 p-5 sm:p-6">
+                <div className="mb-5 flex items-center justify-between"><div><h2 className="font-semibold text-white">7-day forecast</h2><p className="mt-1 text-xs text-slate-500">Daily weather outlook</p></div><CalendarDays className="text-slate-500" size={19}/></div>
+                {data.daily.time.map((date,i) => {
+                  const Info = weatherInfo(data.daily.weather_code[i]).icon;
+                  return <div className="forecast-item" key={date}>
+                    <div><div className="text-sm font-medium text-slate-200">{dayName(date,i)}</div><div className="mt-1 text-[10px] text-slate-500">{new Date(date+"T12:00:00").toLocaleDateString("en",{month:"short",day:"numeric"})}</div></div>
+                    <Info size={22} className="text-blue-300"/>
+                    <div className="text-xs text-slate-400">{data.daily.precipitation_probability_max[i]}% rain</div>
+                    <div className="text-right text-sm"><span className="font-semibold text-white">{temperature(data.daily.temperature_2m_max[i])}°</span><span className="ml-2 text-slate-500">{temperature(data.daily.temperature_2m_min[i])}°</span></div>
+                  </div>;
+                })}
+              </div>
+            </>
+          ) : null}
+
+          <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[.07] py-6 text-[11px] text-slate-600">
+            <span>© 2026 WeatherWise 360 · Global Weather Intelligence</span>
+            <span>Weather data by Open-Meteo · Always verify official local alerts</span>
+          </footer>
+        </section>
+      </div>
+    </main>
   );
 }
