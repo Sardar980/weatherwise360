@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
 import {
   Cloud, Sun, CloudSun, CloudRain, CloudSnow, CloudLightning,
   Wind, Droplets, Gauge, Eye, Sunrise, Sunset, Search,
   MapPin, Navigation, Thermometer, Compass, Activity,
-  CalendarDays, LayoutDashboard, Map, Sparkles, Settings,
+  CalendarDays, LayoutDashboard, Map, Sparkles, Settings, Plane,
   Bell, Menu, RefreshCw, CloudFog, Umbrella, Moon,
   ArrowUpRight, LoaderCircle
 } from "lucide-react";
@@ -74,6 +75,10 @@ function compass(deg: number) {
 }
 
 export default function Home() {
+  const [supabase] = useState(() => createClient());
+  const [authUser, setAuthUser] = useState<{ email: string; name: string } | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
+
   const [data, setData] = useState<WeatherData | null>(null);
   const [city, setCity] = useState("Islamabad");
   const [query, setQuery] = useState("");
@@ -82,6 +87,7 @@ export default function Home() {
   const [unit, setUnit] = useState<"C" | "F">("C");
   const [mobileMenu, setMobileMenu] = useState(false);
   const [updated, setUpdated] = useState("");
+  const [todayLabel, setTodayLabel] = useState("");
 
   const loadWeather = useCallback(async (place: string) => {
     setLoading(true);
@@ -126,7 +132,54 @@ export default function Home() {
     }
   }, []);
 
-  useEffect(() => { loadWeather("Islamabad"); }, [loadWeather]);
+  useEffect(() => {
+    setTodayLabel(new Date().toLocaleDateString("en-US", {
+      weekday: "long",
+      year: "numeric",
+      month: "long",
+      day: "numeric"
+    }));
+    loadWeather("Islamabad");
+  }, [loadWeather]);
+
+  useEffect(() => {
+    let active = true;
+
+    supabase.auth.getUser().then(({ data }) => {
+      if (!active) return;
+      const user = data.user;
+      setAuthUser(user ? {
+        email: user.email || "",
+        name: user.user_metadata?.full_name || user.user_metadata?.name || ""
+      } : null);
+      setAuthChecked(true);
+    });
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      (_event, session) => {
+        const user = session?.user;
+        setAuthUser(user ? {
+          email: user.email || "",
+          name: user.user_metadata?.full_name || user.user_metadata?.name || ""
+        } : null);
+        setAuthChecked(true);
+      }
+    );
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, [supabase]);
+
+  async function handleLogout() {
+    const { error } = await supabase.auth.signOut();
+    if (error) {
+      setError(error.message);
+      return;
+    }
+    window.location.href = "/login";
+  }
 
   const temperature = (value: number) =>
     Math.round(unit === "C" ? value : value * 9 / 5 + 32);
@@ -198,6 +251,7 @@ export default function Home() {
             <a className="nav-link" href="/air-quality"><Wind size={18}/> Air Quality</a>
             <a className="nav-link" href="/astronomy"><Sunrise size={18}/> Astronomy</a>
             <a className="nav-link" href="/history"><Activity size={18}/> Climate History</a>
+            <a className="nav-link" href="/travel-planner"><Plane size={18}/> Travel Planner</a>
             <a className="nav-link" href="/community"><Sparkles size={18}/> Community</a>
           </nav>
           <div className="mb-3 mt-9 px-3 text-[10px] font-bold tracking-[2px] text-slate-600">PREFERENCES</div>
@@ -217,7 +271,7 @@ export default function Home() {
             <div className="flex items-center gap-3">
               <button onClick={() => setMobileMenu(!mobileMenu)} className="rounded-xl border border-white/10 p-2 text-slate-300 lg:hidden" aria-label="Toggle menu"><Menu size={20}/></button>
               <div>
-                <div className="text-sm text-slate-400">Tuesday, December 22, 2026</div>
+                <div className="text-sm text-slate-400">{todayLabel || "Local weather"}</div>
                 <h1 className="mt-1 text-2xl font-bold tracking-tight text-white sm:text-3xl">Weather Overview</h1>
               </div>
             </div>
@@ -225,6 +279,29 @@ export default function Home() {
               <button onClick={() => setUnit(unit === "C" ? "F" : "C")} className="rounded-xl border border-white/10 bg-white/[.04] px-3 py-2 text-sm font-semibold text-slate-200 hover:bg-white/10">°{unit}</button>
               <button onClick={() => data && loadWeather(data.city)} className="rounded-xl border border-white/10 bg-white/[.04] p-2.5 text-slate-300 hover:bg-white/10" aria-label="Refresh weather"><RefreshCw size={17}/></button>
               <button className="relative rounded-xl border border-white/10 bg-white/[.04] p-2.5 text-slate-300" aria-label="Notifications"><Bell size={17}/><span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-blue-400"/></button>
+              {authChecked && (
+                authUser ? (
+                  <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[.04] px-3 py-2">
+                    <div className="hidden text-right sm:block">
+                      <div className="max-w-[150px] truncate text-xs font-semibold text-white">
+                        {authUser.name || authUser.email}
+                      </div>
+                      {authUser.name && (
+                        <div className="max-w-[150px] truncate text-[10px] text-slate-400">
+                          {authUser.email}
+                        </div>
+                      )}
+                    </div>
+                    <button onClick={handleLogout} className="rounded-lg bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-300 hover:bg-red-500/20">
+                      Logout
+                    </button>
+                  </div>
+                ) : (
+                  <a href="/login" className="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-500">
+                    Login
+                  </a>
+                )
+              )}
             </div>
           </header>
 
@@ -317,7 +394,7 @@ export default function Home() {
 
               <div className="panel mb-5 p-5 sm:p-6">
                 <div className="mb-5 flex items-center justify-between"><div><h2 className="font-semibold text-white">7-day forecast</h2><p className="mt-1 text-xs text-slate-500">Daily weather outlook</p></div><CalendarDays className="text-slate-500" size={19}/></div>
-                {data.daily.time.map((date,i) => {
+                {data.daily.time.slice(0,7).map((date,i) => {
                   const Info = weatherInfo(data.daily.weather_code[i]).icon;
                   return <div className="forecast-item" key={date}>
                     <div><div className="text-sm font-medium text-slate-200">{dayName(date,i)}</div><div className="mt-1 text-[10px] text-slate-500">{new Date(date+"T12:00:00").toLocaleDateString("en",{month:"short",day:"numeric"})}</div></div>
