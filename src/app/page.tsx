@@ -85,7 +85,9 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [unit, setUnit] = useState<"C" | "F">("C");
+  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [mobileMenu, setMobileMenu] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [updated, setUpdated] = useState("");
   const [todayLabel, setTodayLabel] = useState("");
 
@@ -139,8 +141,39 @@ export default function Home() {
       month: "long",
       day: "numeric"
     }));
-    loadWeather("Islamabad");
-  }, [loadWeather]);
+  }, []); 
+
+  useEffect(() => {
+    if (!authChecked) return;
+
+    let active = true;
+
+    async function applyPreferences() {
+      let defaultCity = "Islamabad";
+
+      if (authUser) {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("temperature_unit, default_city, notifications_enabled")
+          .eq("id", (await supabase.auth.getUser()).data.user?.id || "")
+          .maybeSingle();
+
+        if (!active) return;
+
+        if (profile) {
+          setUnit(profile.temperature_unit === "F" ? "F" : "C");
+          setNotificationsEnabled(profile.notifications_enabled ?? true);
+          defaultCity = profile.default_city || "Islamabad";
+        }
+      }
+
+      if (active) loadWeather(defaultCity);
+    }
+
+    applyPreferences();
+
+    return () => { active = false; };
+  }, [authChecked, authUser, supabase, loadWeather]);
 
   useEffect(() => {
     let active = true;
@@ -221,6 +254,24 @@ export default function Home() {
     );
   };
 
+  const weatherAlerts = data && notificationsEnabled ? [
+    ...(data.current.weather_code >= 95
+      ? ["Thunderstorm conditions are currently reported."]
+      : []),
+    ...(data.current.wind_speed_10m >= 40
+      ? ["Strong winds: secure loose outdoor objects."]
+      : []),
+    ...(data.hourly.precipitation_probability.slice(0, 6).some(v => v >= 70)
+      ? ["High rain probability in the next few hours. Carry an umbrella."]
+      : []),
+    ...(data.current.weather_code >= 71 && data.current.weather_code <= 86
+      ? ["Snow or wintry precipitation is currently reported."]
+      : []),
+    ...(data.daily.uv_index_max[0] >= 8
+      ? ["Very high UV index today. Use sun protection."]
+      : [])
+  ] : [];
+
   const current = data?.current;
   const condition = current ? weatherInfo(current.weather_code, current.is_day) : null;
   const MainIcon = condition?.icon || CloudSun;
@@ -245,24 +296,24 @@ export default function Home() {
           </a>
           <div className="mb-3 px-3 text-[10px] font-bold tracking-[2px] text-slate-600">WORKSPACE</div>
           <nav className="flex flex-col gap-1">
-            <a className="nav-link active" href="/"><LayoutDashboard size={18}/> Overview</a>
-            <a className="nav-link" href="/forecast"><CalendarDays size={18}/> Forecast</a>
-            <a className="nav-link" href="/maps"><Map size={18}/> Weather Maps</a>
-            <a className="nav-link" href="/air-quality"><Wind size={18}/> Air Quality</a>
-            <a className="nav-link" href="/astronomy"><Sunrise size={18}/> Astronomy</a>
-            <a className="nav-link" href="/history"><Activity size={18}/> Climate History</a>
-            <a className="nav-link" href="/travel-planner"><Plane size={18}/> Travel Planner</a>
-            <a className="nav-link" href="/community"><Sparkles size={18}/> Community</a>
+            <a onClick={() => setMobileMenu(false)} className="nav-link active" href="/"><LayoutDashboard size={18}/> Overview</a>
+            <a onClick={() => setMobileMenu(false)} className="nav-link" href="/forecast"><CalendarDays size={18}/> Forecast</a>
+            <a onClick={() => setMobileMenu(false)} className="nav-link" href="/maps"><Map size={18}/> Weather Maps</a>
+            <a onClick={() => setMobileMenu(false)} className="nav-link" href="/air-quality"><Wind size={18}/> Air Quality</a>
+            <a onClick={() => setMobileMenu(false)} className="nav-link" href="/astronomy"><Sunrise size={18}/> Astronomy</a>
+            <a onClick={() => setMobileMenu(false)} className="nav-link" href="/history"><Activity size={18}/> Climate History</a>
+            <a onClick={() => setMobileMenu(false)} className="nav-link" href="/travel-planner"><Plane size={18}/> Travel Planner</a>
+            <a onClick={() => setMobileMenu(false)} className="nav-link" href="/community"><Sparkles size={18}/> Community</a>
           </nav>
           <div className="mb-3 mt-9 px-3 text-[10px] font-bold tracking-[2px] text-slate-600">PREFERENCES</div>
-          <a className="nav-link" href="/settings"><Settings size={18}/> Settings</a>
+          <a onClick={() => setMobileMenu(false)} className="nav-link" href="/settings"><Settings size={18}/> Settings</a>
           <div className="mt-auto rounded-2xl border border-blue-400/15 bg-gradient-to-br from-blue-500/10 to-indigo-500/5 p-4">
             <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-blue-200"><Sparkles size={16}/> Weather insights</div>
             <p className="text-xs leading-5 text-slate-400">Smarter weather decisions start with reliable data.</p>
             <div className="mt-3 text-[10px] text-slate-500">POWERED BY OPEN-METEO</div>
           </div>
           <div className="mt-5 border-t border-white/[.07] pt-4">
-            <a className="nav-link" href="/admin"><Settings size={18}/> Admin portal</a>
+            <a onClick={() => setMobileMenu(false)} className="nav-link" href="/admin"><Settings size={18}/> Admin portal</a>
           </div>
         </aside>
 
@@ -276,9 +327,63 @@ export default function Home() {
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <button onClick={() => setUnit(unit === "C" ? "F" : "C")} className="rounded-xl border border-white/10 bg-white/[.04] px-3 py-2 text-sm font-semibold text-slate-200 hover:bg-white/10">°{unit}</button>
+              <button onClick={async () => {
+                const nextUnit = unit === "C" ? "F" : "C";
+                setUnit(nextUnit);
+                if (authUser) {
+                  const { data: { user } } = await supabase.auth.getUser();
+                  if (user) {
+                    const { error } = await supabase.from("profiles")
+                      .update({ temperature_unit: nextUnit }).eq("id", user.id);
+                    if (error) setError("Unit preference could not be saved.");
+                  }
+                }
+              }} className="rounded-xl border border-white/10 bg-white/[.04] px-3 py-2 text-sm font-semibold text-slate-200 hover:bg-white/10">°{unit}</button>
               <button onClick={() => data && loadWeather(data.city)} className="rounded-xl border border-white/10 bg-white/[.04] p-2.5 text-slate-300 hover:bg-white/10" aria-label="Refresh weather"><RefreshCw size={17}/></button>
-              <button className="relative rounded-xl border border-white/10 bg-white/[.04] p-2.5 text-slate-300" aria-label="Notifications"><Bell size={17}/><span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-blue-400"/></button>
+              <div className="relative">
+                <button
+                  onClick={() => setNotificationsOpen(!notificationsOpen)}
+                  className="relative rounded-xl border border-white/10 bg-white/[.04] p-2.5 text-slate-300 hover:bg-white/10"
+                  aria-label="Weather notifications"
+                  aria-expanded={notificationsOpen}
+                >
+                  <Bell size={17}/>
+                  {weatherAlerts.length > 0 && (
+                    <span className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-red-500 px-1 text-[9px] text-white">
+                      {weatherAlerts.length}
+                    </span>
+                  )}
+                </button>
+                {notificationsOpen && (
+                  <div className="absolute right-0 top-12 z-50 w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-white/10 bg-[#111a2b] p-4 shadow-2xl">
+                    <div className="mb-3 flex items-center justify-between">
+                      <h3 className="font-semibold text-white">Weather Alerts</h3>
+                      <button
+                        onClick={() => setNotificationsOpen(false)}
+                        className="text-xs text-slate-400 hover:text-white"
+                      >
+                        Close
+                      </button>
+                    </div>
+                    {weatherAlerts.length > 0 ? (
+                      <ul className="space-y-3">
+                        {weatherAlerts.map((alert, index) => (
+                          <li key={index} className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-3 text-xs leading-5 text-amber-100">
+                            {alert}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="rounded-xl bg-emerald-400/5 p-3 text-xs leading-5 text-emerald-200">
+                        No significant weather alerts detected for {data?.city || city}.
+                      </p>
+                    )}
+                    <p className="mt-3 text-[10px] leading-4 text-slate-500">
+                      Informational alerts based on forecast data, not official emergency warnings.
+                    </p>
+                  </div>
+                )}
+              </div>
               {authChecked && (
                 authUser ? (
                   <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[.04] px-3 py-2">
