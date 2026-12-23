@@ -13,15 +13,9 @@ export async function proxy(request: NextRequest) {
           return request.cookies.getAll();
         },
         setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value }) => {
-            request.cookies.set(name, value);
-          });
-
+          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
           response = NextResponse.next({ request });
-
-          cookiesToSet.forEach(({ name, value, options }) => {
-            response.cookies.set(name, value, options);
-          });
+          cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
         },
       },
     }
@@ -29,39 +23,33 @@ export async function proxy(request: NextRequest) {
 
   const { data: { user } } = await supabase.auth.getUser();
   const pathname = request.nextUrl.pathname;
+  const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/");
+  const isSettingsRoute = pathname === "/settings" || pathname.startsWith("/settings/");
 
-  let redirectTo: string | null = null;
+  if (user) {
+    const { data: profile, error: profileError } = await supabase
+      .from("profiles")
+      .select("is_blocked")
+      .eq("id", user.id)
+      .maybeSingle();
 
-  if ((pathname === "/settings" || pathname.startsWith("/settings/")) && !user) {
-    redirectTo = "/login";
-  }
+    if (profileError || profile?.is_blocked === true || !profile) {
+      await supabase.auth.signOut();
+      const blockedResponse = NextResponse.redirect(new URL("/login?blocked=1", request.url));
+      response.cookies.getAll().forEach(cookie => blockedResponse.cookies.set(cookie));
+      return blockedResponse;
+    }
 
-  if (pathname === "/admin" || pathname.startsWith("/admin/")) {
-    if (!user) {
-      redirectTo = "/login";
-    } else {
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("role")
-        .eq("id", user.id)
-        .maybeSingle();
-
-      if (profile?.role !== "admin") {
-        redirectTo = "/";
+    if (isAdminRoute) {
+      const { data: isAdmin, error } = await supabase.rpc("is_current_user_admin");
+      if (error || isAdmin !== true) {
+        return NextResponse.redirect(new URL("/", request.url));
       }
     }
   }
 
-  if (redirectTo) {
-    const redirectResponse = NextResponse.redirect(
-      new URL(redirectTo, request.url)
-    );
-
-    response.cookies.getAll().forEach((cookie) => {
-      redirectResponse.cookies.set(cookie);
-    });
-
-    return redirectResponse;
+  if ((isSettingsRoute || isAdminRoute) && !user) {
+    return NextResponse.redirect(new URL("/login", request.url));
   }
 
   return response;

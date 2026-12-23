@@ -1,5 +1,5 @@
-import ModulePage from "@/components/modules/ModulePage";
+import AdminDashboard from "@/components/admin/AdminDashboard";
 
 export default function Page() {
-  return <ModulePage name="admin" />;
+  return <AdminDashboard />;
 }
