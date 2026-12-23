@@ -85,6 +85,10 @@ export default function Home() {
   const [data, setData] = useState<WeatherData | null>(null);
   const [city, setCity] = useState("Islamabad");
   const [query, setQuery] = useState("");
+  const [citySuggestions, setCitySuggestions] = useState<any[]>([]);
+  const [searchingCities, setSearchingCities] = useState(false);
+  const [savedCities, setSavedCities] = useState<string[]>([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [unit, setUnit] = useState<"C" | "F">("C");
@@ -196,6 +200,75 @@ export default function Home() {
       setLoading(false);
     }
   }, []);
+
+
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem("ww360-saved-cities");
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed)) setSavedCities(parsed);
+      }
+    } catch {
+      setSavedCities([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    const term = query.trim();
+    if (!term) {
+      setCitySuggestions([]);
+      setSearchingCities(false);
+      return;
+    }
+
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      setSearchingCities(true);
+      try {
+        const response = await fetch(
+          `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(term)}&count=10&language=en&format=json`
+        );
+        if (!response.ok) throw new Error("City search unavailable");
+        const result = await response.json();
+        if (!cancelled) setCitySuggestions(result.results || []);
+      } catch {
+        if (!cancelled) setCitySuggestions([]);
+      } finally {
+        if (!cancelled) setSearchingCities(false);
+      }
+    }, 300);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [query]);
+
+  const saveCity = (name: string) => {
+    setSavedCities(previous => {
+      const next = [name, ...previous.filter(item => item.toLowerCase() !== name.toLowerCase())].slice(0, 12);
+      try { localStorage.setItem("ww360-saved-cities", JSON.stringify(next)); } catch {}
+      return next;
+    });
+  };
+
+  const removeSavedCity = (name: string) => {
+    setSavedCities(previous => {
+      const next = previous.filter(item => item !== name);
+      try { localStorage.setItem("ww360-saved-cities", JSON.stringify(next)); } catch {}
+      return next;
+    });
+  };
+
+  const selectCitySuggestion = (place: any) => {
+    const name = place.name || "Selected location";
+    setQuery("");
+    setCitySuggestions([]);
+    setShowSuggestions(false);
+    saveCity(name);
+    loadWeatherByCoordinates(place.latitude, place.longitude, name, place.country || "");
+  };
 
   useEffect(() => {
     if (!authChecked) return;
@@ -564,15 +637,65 @@ export default function Home() {
             </div>
           </section>
 
-          <form onSubmit={searchCity} className="mb-6 flex gap-2">
-            <div className="relative flex-1">
-              <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" size={19}/>
-              <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search any city or country worldwide..." className="search-box w-full rounded-xl py-3.5 pl-12 pr-4 text-sm" />
-            </div>
-            <button className="primary-btn flex items-center gap-2" type="submit"><Search size={17}/><span className="hidden sm:inline">Search</span></button>
-            <button type="button" onClick={startVoiceSearch} className="rounded-xl border border-violet-400/20 bg-violet-500/10 px-3 text-violet-200 hover:bg-violet-500/20" title="Search by voice" aria-label="Voice search"><Mic size={18}/></button>
-            <button type="button" onClick={useMyLocation} className="rounded-xl border border-white/10 bg-white/[.05] px-3 text-slate-200 hover:bg-white/10" title="Use my location"><Navigation size={18}/></button>
-          </form>
+          <div className="mb-3">
+            <form onSubmit={searchCity} className="flex gap-2">
+              <div className="relative min-w-0 flex-1">
+                <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" size={19}/>
+                <input
+                  value={query}
+                  onFocus={() => setShowSuggestions(true)}
+                  onChange={e => { setQuery(e.target.value); setShowSuggestions(true); }}
+                  placeholder="Search city — Karachi, Kohat, Kashmir, Toba..."
+                  autoComplete="off"
+                  className="search-box w-full rounded-xl py-3.5 pl-12 pr-4 text-sm"
+                />
+                {showSuggestions && query.trim().length > 0 && (
+                  <div className="absolute left-0 right-0 top-full z-50 mt-2 max-h-80 overflow-y-auto rounded-2xl border border-white/10 bg-[#111a2b] p-2 shadow-2xl">
+                    {searchingCities && <div className="p-3 text-xs text-slate-400">Searching cities worldwide...</div>}
+                    {!searchingCities && citySuggestions.length === 0 && <div className="p-3 text-xs text-slate-400">No matching city found. Try another spelling.</div>}
+                    {citySuggestions.map((place, index) => (
+                      <button
+                        key={`${place.id || place.name}-${place.latitude}-${place.longitude}-${index}`}
+                        type="button"
+                        onClick={() => selectCitySuggestion(place)}
+                        className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-blue-500/10"
+                      >
+                        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-blue-400/10 text-blue-300">📍</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-semibold text-white">{place.name}</span>
+                          <span className="block truncate text-[11px] text-slate-400">{[place.admin1, place.country].filter(Boolean).join(", ")}</span>
+                        </span>
+                        <span className="text-[10px] text-slate-500">Select</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <button className="primary-btn flex items-center gap-2" type="submit"><Search size={17}/><span className="hidden sm:inline">Search</span></button>
+              <button type="button" onClick={startVoiceSearch} className="rounded-xl border border-violet-400/20 bg-violet-500/10 px-3 text-violet-200 hover:bg-violet-500/20" title="Search by voice" aria-label="Voice search"><Mic size={18}/></button>
+              <button type="button" onClick={useMyLocation} className="rounded-xl border border-white/10 bg-white/[.05] px-3 text-slate-200 hover:bg-white/10" title="Use my location"><Navigation size={18}/></button>
+            </form>
+          </div>
+
+          {savedCities.length > 0 && (
+            <section className="mb-6 rounded-2xl border border-white/[.07] bg-white/[.025] p-4">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-semibold text-white">My Places</h3>
+                  <p className="mt-1 text-[10px] text-slate-500">Your saved cities · stored on this browser</p>
+                </div>
+                <span className="text-xs text-blue-300">{savedCities.length} saved</span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {savedCities.map(place => (
+                  <div key={place} className="flex items-center gap-1 rounded-xl border border-blue-400/15 bg-blue-400/[.06]">
+                    <button type="button" onClick={() => loadWeather(place)} className="px-3 py-2 text-xs text-blue-100 hover:text-white">📍 {place}</button>
+                    <button type="button" onClick={() => removeSavedCity(place)} className="px-2 py-2 text-slate-500 hover:text-red-300" aria-label={`Remove ${place}`}>×</button>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
 
           <DailyWisdom />
 
