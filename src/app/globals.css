@@ -540,3 +540,66 @@ button { cursor: pointer; }
 .ww-location-search button{display:grid;place-items:center;flex:none;width:29px;height:29px;border:1px solid #8dcaff35;border-radius:8px;background:#1c4772;color:#d9efff}
 .ww-location-search button:hover{background:#28649d}
 @media(max-width:700px){.ww-location-live{min-width:0!important;max-width:none;width:100%}.ww-location-search input{height:32px;font-size:12px}}
+
+
+/* WeatherWise 360: prominent, unclipped city search suggestions */
+.content { position: relative; }
+.content > header { position: relative; z-index: 1200; }
+.ww-live-info { position: relative; z-index: 1201; }
+.ww-location-live { position: relative; z-index: 1202; min-width: 300px !important; }
+.ww-location-search { position: relative; z-index: 1203; }
+.ww-location-search > .relative { position: relative; z-index: 1204; }
+.ww-location-search input { height: 38px !important; font-size: 13px !important; }
+.ww-location-search > .relative > div[ class*="absolute" ],
+.ww-location-search .absolute.left-0.right-0 {
+  position: absolute !important;
+  z-index: 1300 !important;
+  top: calc(100% + 9px) !important;
+  left: 0 !important;
+  right: auto !important;
+  width: min(390px, calc(100vw - 32px)) !important;
+  max-height: min(420px, 65vh) !important;
+  overflow-y: auto !important;
+  padding: 9px !important;
+  border: 1px solid rgba(113,190,255,.45) !important;
+  border-radius: 16px !important;
+  background: #071426 !important;
+  box-shadow: 0 22px 65px rgba(0,0,0,.82), 0 0 0 1px rgba(255,255,255,.04) !important;
+  backdrop-filter: blur(22px) !important;
+}
+.ww-location-search .absolute.left-0.right-0 button {
+  display: block !important;
+  width: 100% !important;
+  min-height: 58px !important;
+  margin: 2px 0 !important;
+  padding: 10px 13px !important;
+  border: 1px solid transparent !important;
+  border-radius: 11px !important;
+  text-align: left !important;
+  white-space: normal !important;
+}
+.ww-location-search .absolute.left-0.right-0 button:hover {
+  background: rgba(59,130,246,.2) !important;
+  border-color: rgba(96,165,250,.35) !important;
+}
+.ww-location-search .absolute.left-0.right-0 button span {
+  overflow-wrap: anywhere;
+}
+.ww-location-live > strong {
+  display: block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.ww-wallpaper-control { z-index: 1500 !important; }
+.ww-wallpaper-button {
+  border-color: rgba(125,211,252,.5) !important;
+  background: linear-gradient(135deg,rgba(10,35,65,.96),rgba(20,54,91,.94)) !important;
+  box-shadow: 0 8px 32px rgba(0,0,0,.48), 0 0 22px rgba(56,189,248,.14) !important;
+}
+@media(max-width:700px) {
+  .ww-location-live { min-width: 0 !important; width: 100%; }
+  .ww-location-search .absolute.left-0.right-0 {
+    width: min(390px, calc(100vw - 32px)) !important;
+  }
+}

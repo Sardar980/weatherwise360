@@ -97,7 +97,7 @@ export default function Home() {
     window.dispatchEvent(new CustomEvent("ww360-weather-update", { detail: snapshot }));
   }, [data]);
 
-  const [city, setCity] = useState("Islamabad");
+  const [city, setCity] = useState("Havelian");
   const [autoLocationEnabled, setAutoLocationEnabled] = useState(true);
   const [query, setQuery] = useState("");
   const [citySuggestions, setCitySuggestions] = useState<any[]>([]);
@@ -166,7 +166,9 @@ export default function Home() {
         hourly: weather.hourly,
         daily: weather.daily
       });
-      setCity(location.name);
+      const fullCityName = [location.name, location.admin1].filter(Boolean).join(", ");
+      setCity(fullCityName);
+      try { localStorage.setItem("ww360-last-city", fullCityName); } catch {}
       setUpdated(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to load weather.");
@@ -207,7 +209,10 @@ export default function Home() {
         hourly: weather.hourly,
         daily: weather.daily
       });
-      setCity(cityName || "Your location");
+      setCity(cityName || "Havelian");
+      if (cityName && cityName !== "Your location" && cityName !== "Nearby area") {
+        try { localStorage.setItem("ww360-last-city", cityName); } catch {}
+      }
       setUpdated(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to load weather for your location.");
@@ -246,7 +251,21 @@ export default function Home() {
         );
         if (!response.ok) throw new Error("City search unavailable");
         const result = await response.json();
-        if (!cancelled) setCitySuggestions(result.results || []);
+        if (!cancelled) {
+          const seen = new Set<string>();
+          const clean = (result.results || []).filter((place: any) => {
+            if (!place?.name || !Number.isFinite(place.latitude) || !Number.isFinite(place.longitude)) return false;
+            const key = `${place.name}|${place.admin1 || ""}|${place.country || ""}`.toLowerCase();
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+          }).sort((a: any, b: any) =>
+            `${a.name}, ${a.admin1 || ""}, ${a.country || ""}`.localeCompare(
+              `${b.name}, ${b.admin1 || ""}, ${b.country || ""}`
+            )
+          );
+          setCitySuggestions(clean);
+        }
       } catch {
         if (!cancelled) setCitySuggestions([]);
       } finally {
@@ -278,12 +297,14 @@ export default function Home() {
 
   const selectCitySuggestion = (place: any) => {
     setAutoLocationEnabled(false);
-    const name = place.name || "Selected location";
+    const name = [place.name, place.admin1].filter(Boolean).join(", ") || "Selected city";
+    const country = place.country || "";
     setQuery("");
     setCitySuggestions([]);
     setShowSuggestions(false);
-    saveCity(name);
-    loadWeatherByCoordinates(place.latitude, place.longitude, name, place.country || "");
+    saveCity([name, country].filter(Boolean).join(", "));
+    try { localStorage.setItem("ww360-last-city", name); } catch {}
+    loadWeatherByCoordinates(place.latitude, place.longitude, name, country);
   };
 
   useEffect(() => {
@@ -292,7 +313,8 @@ export default function Home() {
     let active = true;
 
     async function applyPreferences() {
-      let defaultCity = "Islamabad";
+      let defaultCity = "Havelian";
+      try { defaultCity = localStorage.getItem("ww360-last-city") || "Havelian"; } catch {}
 
       if (authUser) {
         const { data: profile } = await supabase
@@ -306,7 +328,7 @@ export default function Home() {
         if (profile) {
           setUnit(profile.temperature_unit === "F" ? "F" : "C");
           setNotificationsEnabled(profile.notifications_enabled ?? true);
-          defaultCity = profile.default_city || "Islamabad";
+          defaultCity = profile.default_city || defaultCity;
         }
       }
 
@@ -322,13 +344,15 @@ export default function Home() {
               );
               const result = await response.json();
               const detected = result.results?.[0];
-              if (active) loadWeatherByCoordinates(
-                latitude, longitude,
-                detected?.name || "Your location",
-                detected?.country || ""
-              );
+              if (!active) return;
+              if (detected?.name) {
+                const fullName = [detected.name, detected.admin1].filter(Boolean).join(", ");
+                loadWeatherByCoordinates(latitude, longitude, fullName, detected.country || "");
+              } else {
+                loadWeather(defaultCity);
+              }
             } catch {
-              if (active) loadWeatherByCoordinates(position.coords.latitude, position.coords.longitude, "Your location", "");
+              if (active) loadWeather(defaultCity);
             }
           },
           () => { if (active) loadWeather(defaultCity); },
@@ -391,21 +415,8 @@ export default function Home() {
         }
       } catch {}
 
-      // Open-Meteo fallback if the first reverse lookup has no locality.
-      if (!cityName) {
-        try {
-          const response = await fetch(
-            `https://geocoding-api.open-meteo.com/v1/search?name=${latitude},${longitude}&count=1&language=en&format=json`
-          );
-          if (response.ok) {
-            const result = await response.json();
-            cityName = result.results?.[0]?.name || "";
-            countryName = result.results?.[0]?.country || countryName;
-          }
-        } catch {}
-      }
-
-      return { cityName: cityName || "Nearby area", countryName };
+      // Never replace a real selected city with a vague temporary label.
+      return { cityName, countryName };
     };
 
     const onPosition = async (position: GeolocationPosition) => {
@@ -424,12 +435,13 @@ export default function Home() {
       lastUpdate = now;
 
       const place = await detectPlace(latitude, longitude);
-      if (cancelled) return;
+      if (cancelled || !place.cityName) return;
 
-      const cityChanged = place.cityName.toLowerCase() !== lastDetectedCity.toLowerCase();
+      const fullName = place.cityName;
+      const cityChanged = fullName.toLowerCase() !== lastDetectedCity.toLowerCase();
       if (cityChanged || !lastDetectedCity || moved >= 2) {
-        lastDetectedCity = place.cityName;
-        loadWeatherByCoordinates(latitude, longitude, place.cityName, place.countryName);
+        lastDetectedCity = fullName;
+        loadWeatherByCoordinates(latitude, longitude, fullName, place.countryName);
       }
     };
 
@@ -641,8 +653,10 @@ export default function Home() {
                             onClick={() => selectCitySuggestion(place)}
                             className="block w-full rounded-lg px-3 py-2 text-left hover:bg-blue-500/15"
                           >
-                            <span className="block text-xs font-semibold text-white">{place.name}</span>
-                            <span className="block text-[10px] text-slate-400">{[place.admin1, place.country].filter(Boolean).join(", ")}</span>
+                            <span className="block text-sm font-bold leading-5 text-white">{place.name}</span>
+                            <span className="mt-1 block text-xs leading-5 text-slate-300">
+                              {[place.admin1, place.country].filter(Boolean).join(", ")}
+                            </span>
                           </button>
                         ))}
                       </div>

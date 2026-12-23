@@ -12,7 +12,11 @@ const scenes = [
   { id:"snow", name:"Snowfall", icon:"❄️", effect:"snow", image:"https://images.unsplash.com/photo-1418985991508-e47386d96a71?auto=format&fit=crop&w=2400&q=90", description:"Beautiful snowy mountain landscape" },
   { id:"aurora", name:"Aurora", icon:"🌌", effect:"aurora", image:"https://images.unsplash.com/photo-1531366936337-7c912a4589a7?auto=format&fit=crop&w=2400&q=90", description:"Northern lights in a magical night sky" },
   { id:"ocean", name:"Ocean", icon:"🌊", effect:"ocean", image:"https://images.unsplash.com/photo-1500375592092-40eb2168fd21?auto=format&fit=crop&w=2400&q=90", description:"Immersive ocean and rolling waves" },
-  { id:"storm", name:"Thunderstorm", icon:"⛈️", effect:"storm", image:"https://images.unsplash.com/photo-1500673922987-e212871fec22?auto=format&fit=crop&w=2400&q=90", description:"Dramatic clouds and storm atmosphere" }
+  { id:"storm", name:"Thunderstorm", icon:"⛈️", effect:"storm", image:"https://images.unsplash.com/photo-1500673922987-e212871fec22?auto=format&fit=crop&w=2400&q=90", description:"Dramatic clouds and storm atmosphere" },
+  { id:"dawn", name:"Golden Dawn", icon:"🌅", effect:"sun", image:"https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=2400&q=90", description:"Warm sunrise over a peaceful landscape" },
+  { id:"citynight", name:"City Lights", icon:"🌃", effect:"aurora", image:"https://images.unsplash.com/photo-1519501025264-65ba15a82390?auto=format&fit=crop&w=2400&q=90", description:"Elegant city skyline after dark" },
+  { id:"forest", name:"Emerald Forest", icon:"🌲", effect:"ocean", image:"https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=2400&q=90", description:"Deep green forest atmosphere" },
+  { id:"mountain", name:"Alpine Escape", icon:"🏔️", effect:"snow", image:"https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=2400&q=90", description:"Cinematic mountain scenery" }
 ];
 
 type Settings = {
@@ -33,7 +37,7 @@ type WeatherSnapshot = {
 
 const initial: Settings = {
   scene: "sunny",
-  auto: false,
+  auto: true,
   weatherSync: true,
   animated: true,
   interval: 30,
@@ -63,7 +67,14 @@ export default function WallpaperManager() {
   useEffect(() => {
     try {
       const saved = localStorage.getItem(KEY);
-      if (saved) setSettings({ ...initial, ...JSON.parse(saved) });
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        setSettings({
+          ...initial,
+          ...parsed,
+          auto: parsed.custom ? false : true
+        });
+      }
     } catch {}
     setReady(true);
   }, []);
@@ -179,7 +190,7 @@ export default function WallpaperManager() {
             <div className="ww-scene-grid">
               {scenes.map(scene => (
                 <button key={scene.id}
-                  onClick={() => update({ scene: scene.id, custom: "", auto: false, weatherSync: false }, `${scene.name} wallpaper selected.`)}
+                  onClick={() => update({ scene: scene.id, custom: "", auto: true, weatherSync: false }, `${scene.name} selected. Automatic rotation remains on.`)}
                   className={`ww-scene-choice ${!settings.custom && settings.scene === scene.id ? "selected" : ""}`}>
                   <span className="ww-scene-thumb" style={{ backgroundImage: `url("${scene.image}")` }}>
                     <span>{scene.icon}</span>
@@ -229,7 +240,7 @@ export default function WallpaperManager() {
             </label>
 
             {settings.custom && (
-              <button className="ww-reset" onClick={() => update({ custom: "", scene: "sunny", weatherSync: true })}>
+              <button className="ww-reset" onClick={() => update({ custom: "", scene: "sunny", weatherSync: true, auto: true })}>
                 Restore weather wallpapers
               </button>
             )}
