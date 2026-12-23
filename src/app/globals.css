@@ -296,3 +296,24 @@ button { cursor: pointer; }
 @media(prefers-reduced-motion:reduce) {
   .ww-scene-motion *, .ww-scene::before {animation:none!important}
 }
+
+
+/* WeatherWise 360 premium finishing touches */
+.ww-wallpaper-control {
+  position: fixed !important;
+  top: auto !important;
+  right: 18px !important;
+  bottom: 18px !important;
+  z-index: 1000;
+}
+.ww-wallpaper-panel {
+  margin-top: 0;
+  margin-bottom: 10px;
+}
+@media (max-width: 700px) {
+  .ww-wallpaper-control {
+    top: auto !important;
+    right: 12px !important;
+    bottom: 12px !important;
+  }
+}

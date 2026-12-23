@@ -65,10 +65,12 @@ function weatherInfo(code: number, isDay = 1) {
 
 function dayName(date: string, index: number) {
   if (index === 0) return "Today";
-  return new Date(date + "T12:00:00").toLocaleDateString("en", { weekday: "long" });
+  return new Date(date + "T12:00:00Z").toLocaleDateString("en", {
+    weekday: "long", timeZone: "UTC"
+  });
 }
 function hourLabel(date: string) {
-  return new Date(date).toLocaleTimeString("en", { hour: "numeric" });
+  return date.includes("T") ? date.slice(11, 16) : date;
 }
 function compass(deg: number) {
   return ["N","NE","E","SE","S","SW","W","NW"][Math.round(deg / 45) % 8];
@@ -183,7 +185,7 @@ export default function Home() {
       const user = data.user;
       setAuthUser(user ? {
         email: user.email || "",
-        name: user.user_metadata?.full_name || user.user_metadata?.name || ""
+        name: user.user_metadata?.full_name || user.user_metadata?.name || (user.email?.toLowerCase() === "sardarmobeen681@gmail.com" ? "Sardar Mobeen" : "")
       } : null);
       setAuthChecked(true);
     });
@@ -193,7 +195,7 @@ export default function Home() {
         const user = session?.user;
         setAuthUser(user ? {
           email: user.email || "",
-          name: user.user_metadata?.full_name || user.user_metadata?.name || ""
+          name: user.user_metadata?.full_name || user.user_metadata?.name || (user.email?.toLowerCase() === "sardarmobeen681@gmail.com" ? "Sardar Mobeen" : "")
         } : null);
         setAuthChecked(true);
       }
@@ -286,8 +288,9 @@ export default function Home() {
       <div className="mx-auto flex min-h-screen max-w-[1600px]">
         <aside className={`${mobileMenu ? "fixed inset-y-0 left-0 z-50 flex" : "hidden"} sidebar flex-col border-r border-white/[.07] bg-[#0b1220] p-5 lg:flex`}>
           <a href="/" className="mb-10 flex items-center gap-3 no-underline">
-            <div className="grid h-11 w-11 place-items-center rounded-2xl bg-gradient-to-br from-blue-400 to-indigo-600 shadow-lg shadow-blue-900/30">
-              <CloudSun size={25} color="white" />
+            <div className="relative grid h-12 w-12 place-items-center rounded-2xl border border-cyan-200/30 bg-gradient-to-br from-cyan-400 via-blue-600 to-indigo-800 shadow-xl shadow-blue-900/40">
+              <span className="text-2xl font-black tracking-tighter text-white">W</span>
+              <span className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full border border-cyan-200/60 bg-slate-950 text-[9px] font-black text-cyan-200">360</span>
             </div>
             <div>
               <div className="text-lg font-bold tracking-tight text-white">WeatherWise <span className="text-blue-400">360</span></div>
@@ -324,7 +327,7 @@ export default function Home() {
               <button onClick={() => setMobileMenu(!mobileMenu)} className="rounded-xl border border-white/10 p-2 text-slate-300 lg:hidden" aria-label="Toggle menu"><Menu size={20}/></button>
               <div>
                 <div className="text-sm text-slate-400">{todayLabel || "Local weather"}</div>
-                <h1 className="mt-1 text-2xl font-bold tracking-tight text-white sm:text-3xl">Weather Overview</h1>
+                <h1 className="mt-1 text-2xl font-bold tracking-tight text-white sm:text-3xl">{authUser ? `Welcome back, ${authUser.name || "there"}` : "Weather Overview"}</h1>
               </div>
             </div>
             <div className="flex items-center gap-2">
@@ -491,8 +494,8 @@ export default function Home() {
                     <div className="flex items-center justify-between"><div className="flex items-center gap-3"><div className="metric-icon"><Eye size={18}/></div><div><div className="text-sm">Daylight status</div><div className="text-xs text-slate-500">{current.is_day ? "Sun is above horizon" : "Night time"}</div></div></div><span className="text-sm text-slate-300">{current.is_day ? "Day" : "Night"}</span></div>
                     <div className="flex items-center justify-between"><div className="flex items-center gap-3"><div className="metric-icon"><Compass size={18}/></div><div><div className="text-sm">Wind direction</div><div className="text-xs text-slate-500">Compass heading</div></div></div><span className="text-sm text-slate-300">{compass(current.wind_direction_10m)} · {Math.round(current.wind_direction_10m)}°</span></div>
                     <div className="flex items-center justify-between"><div className="flex items-center gap-3"><div className="metric-icon"><Sun size={18}/></div><div><div className="text-sm">UV index</div><div className="text-xs text-slate-500">Daily maximum</div></div></div><span className="text-sm text-slate-300">{data.daily.uv_index_max[0].toFixed(1)}</span></div>
-                    <div className="flex items-center justify-between"><div className="flex items-center gap-3"><div className="metric-icon"><Sunrise size={18}/></div><div><div className="text-sm">Sunrise</div><div className="text-xs text-slate-500">Local time</div></div></div><span className="text-sm text-slate-300">{new Date(data.daily.sunrise[0]).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}</span></div>
-                    <div className="flex items-center justify-between"><div className="flex items-center gap-3"><div className="metric-icon"><Sunset size={18}/></div><div><div className="text-sm">Sunset</div><div className="text-xs text-slate-500">Local time</div></div></div><span className="text-sm text-slate-300">{new Date(data.daily.sunset[0]).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}</span></div>
+                    <div className="flex items-center justify-between"><div className="flex items-center gap-3"><div className="metric-icon"><Sunrise size={18}/></div><div><div className="text-sm">Sunrise</div><div className="text-xs text-slate-500">Local time</div></div></div><span className="text-sm text-slate-300">{data.daily.sunrise[0].slice(11, 16)}</span></div>
+                    <div className="flex items-center justify-between"><div className="flex items-center gap-3"><div className="metric-icon"><Sunset size={18}/></div><div><div className="text-sm">Sunset</div><div className="text-xs text-slate-500">Local time</div></div></div><span className="text-sm text-slate-300">{data.daily.sunset[0].slice(11, 16)}</span></div>
                   </div>
                   <div className="mt-6 rounded-xl border border-blue-400/10 bg-blue-400/[.06] p-3"><div className="flex items-center gap-2 text-xs font-semibold text-blue-200"><Sparkles size={15}/> Weather insight</div><p className="mt-2 text-xs leading-5 text-slate-400">{current.relative_humidity_2m > 75 ? "Humidity is elevated. Consider breathable clothing and stay hydrated." : current.wind_speed_10m > 25 ? "Wind conditions are breezy. Secure loose outdoor objects." : "Conditions are available for your planning. Check the hourly outlook before outdoor activities."}</p></div>
                 </div>
