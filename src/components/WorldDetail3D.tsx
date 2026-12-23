@@ -176,12 +176,13 @@ export default function WorldDetail3D({type,name,lat,lng,detail}:Props) {
   <div className="mx-auto w-full max-w-none">
    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
     <div>
-     <button onClick={goBack} className="mb-3 inline-flex items-center gap-2 rounded-xl border border-cyan-300/30 bg-cyan-300/10 px-4 py-2.5 text-sm font-semibold text-cyan-100 hover:bg-cyan-300/20"><ArrowLeft size={17}/> Back to 3D Globe</button>
+     
      <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[.22em] text-cyan-300"><Globe2 size={15}/> WEATHERWISE 360 · WORLD DISCOVERY</div>
      <h1 className="mt-1 text-3xl font-black sm:text-5xl">{badge} {title}</h1>
      <p className="mt-1 text-sm text-slate-400">{selected?`${selected.name} · ${selected.detail}`:isCountry?"Explore the full country map · Select a province, then explore its cities":detail||"Explore this place on Earth"}</p>
     </div>
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap items-center gap-2">
+     <button onClick={goBack} className="inline-flex items-center gap-2 rounded-xl border border-cyan-300/40 bg-cyan-300/15 px-3 py-3 text-xs font-bold text-cyan-100 hover:bg-cyan-300/25"><ArrowLeft size={17}/> Globe</button>
      <button onClick={zoomIn} className="rounded-xl border border-white/15 bg-white/[.06] p-3 hover:border-cyan-300" title="Zoom in"><Plus size={19}/></button>
      <button onClick={zoomOut} className="rounded-xl border border-white/15 bg-white/[.06] p-3 hover:border-cyan-300" title="Zoom out"><Minus size={19}/></button>
      <button onClick={reset} className="rounded-xl border border-white/15 bg-white/[.06] px-3 py-2 hover:border-cyan-300"><RotateCcw size={18}/><span className="ml-2 text-xs">Reset View</span></button>

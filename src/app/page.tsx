@@ -11,6 +11,7 @@ import {
   ArrowUpRight, LoaderCircle, Mic
 } from "lucide-react";
 import DailyWisdom from "@/components/DailyWisdom";
+import PrayerTimesWidget from "@/components/PrayerTimesWidget";
 import {
   AreaChart, Area, XAxis, YAxis, Tooltip,
   ResponsiveContainer, CartesianGrid
@@ -821,6 +822,7 @@ export default function Home() {
           )}
 
           <DailyWisdom />
+          {data && <PrayerTimesWidget latitude={data.latitude} longitude={data.longitude} city={`${data.city}, ${data.country}`} timezone={data.timezone} />}
 
           {error && <div className="mb-5 rounded-xl border border-red-400/20 bg-red-500/10 p-4 text-sm text-red-200">{error}</div>}
 
