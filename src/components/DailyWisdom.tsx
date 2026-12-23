@@ -97,6 +97,28 @@ export default function DailyWisdom() {
         {answer !== null && <p className="ww-quiz-feedback">{answer === item.correct ? "شاباش! بالکل درست۔" : "کوئی بات نہیں، سیکھنا جاری رکھیں۔"} {item.explain}</p>}
         <div className="ww-quiz-bottom"><span>اس سیشن کے پوائنٹس: {score}</span><button type="button" onClick={nextQuestion}>اگلا سوال ↗</button></div>
       </article>
+
+      <article className="ww-islamic-card" id="islamic-guidance">
+        <div className="ww-extra-kicker"><span>🌙</span> اسلامی ڈیلی کارنر</div>
+        <div className="ww-islamic-label">آج کی قرآنی یاد دہانی</div>
+        <div className="ww-islamic-verse" dir="rtl">
+          فَإِنَّ مَعَ الْعُسْرِ يُسْرًا ۝ إِنَّ مَعَ الْعُسْرِ يُسْرًا
+        </div>
+        <p className="ww-islamic-translation" dir="rtl">
+          پس بے شک ہر مشکل کے ساتھ آسانی ہے۔ بے شک ہر مشکل کے ساتھ آسانی ہے۔
+        </p>
+        <small className="ww-islamic-source">سورۃ الشرح، آیات 5–6</small>
+        <div className="ww-islamic-divider" />
+        <div className="ww-islamic-label">آج کی دعا</div>
+        <p className="ww-islamic-verse" dir="rtl">
+          رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ
+        </p>
+        <p className="ww-islamic-translation" dir="rtl">
+          اے ہمارے رب! ہمیں دنیا میں بھلائی عطا فرما اور آخرت میں بھی بھلائی عطا فرما اور ہمیں آگ کے عذاب سے بچا۔
+        </p>
+        <small className="ww-islamic-source">سورۃ البقرۃ، آیت 201</small>
+        <a className="ww-islamic-link" href="/islamic">مزید اسلامی رہنمائی اور اذکار دیکھیں ↗</a>
+      </article>
     </section>
   );
 }

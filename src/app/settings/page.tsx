@@ -17,6 +17,13 @@ export default function SettingsPage() {
   const [city, setCity] = useState("Islamabad");
   const [notifications, setNotifications] = useState(true);
   const [language, setLanguage] = useState("en");
+  const [autoLocation, setAutoLocation] = useState(true);
+  const [timeFormat, setTimeFormat] = useState("12");
+  const [wallpaperAuto, setWallpaperAuto] = useState(true);
+  const [weatherSync, setWeatherSync] = useState(true);
+  const [wallpaperInterval, setWallpaperInterval] = useState("15");
+  const [animations, setAnimations] = useState(true);
+  const [theme, setTheme] = useState("dark");
 
   useEffect(() => {
     async function loadSettings() {
@@ -42,6 +49,17 @@ export default function SettingsPage() {
         setLanguage(data.language || "en");
       }
 
+      try {
+        const gps = localStorage.getItem("ww360-auto-location");
+        if (gps !== null) setAutoLocation(gps === "true");
+        setTimeFormat(localStorage.getItem("ww360-time-format") || "12");
+        const wallpaper = JSON.parse(localStorage.getItem("weatherwise360-wallpaper-v2") || "{}");
+        setWallpaperAuto(wallpaper.auto !== false);
+        setWeatherSync(wallpaper.weatherSync !== false);
+        setWallpaperInterval(String(wallpaper.interval || 15));
+        setAnimations(wallpaper.animated !== false);
+        setTheme(localStorage.getItem("ww360-theme") || "dark");
+      } catch {}
       setLoading(false);
     }
 
@@ -75,6 +93,19 @@ export default function SettingsPage() {
       setMessage("Settings successfully saved!");
     }
 
+    try {
+      localStorage.setItem("ww360-auto-location", String(autoLocation));
+      localStorage.setItem("ww360-time-format", timeFormat);
+      localStorage.setItem("ww360-theme", theme);
+      const currentWallpaper = JSON.parse(localStorage.getItem("weatherwise360-wallpaper-v2") || "{}");
+      localStorage.setItem("weatherwise360-wallpaper-v2", JSON.stringify({
+        ...currentWallpaper,
+        auto: wallpaperAuto,
+        weatherSync,
+        interval: Number(wallpaperInterval),
+        animated: animations
+      }));
+    } catch {}
     setSaving(false);
   }
 
@@ -155,6 +186,50 @@ export default function SettingsPage() {
               <option value="en">English</option>
               <option value="ur">Urdu</option>
             </select>
+          </div>
+
+          <div className="border-t border-white/10 pt-6 space-y-5">
+            <div>
+              <h2 className="font-semibold text-lg mb-3">Location & Privacy</h2>
+              <label className="flex items-center justify-between gap-4 rounded-xl bg-slate-800 p-4 cursor-pointer">
+                <span><span className="block font-medium">Automatic GPS Location</span><span className="block text-sm text-slate-400">When enabled, use your current location. When disabled, keep your selected city.</span></span>
+                <input type="checkbox" checked={autoLocation} onChange={e => setAutoLocation(e.target.checked)} className="w-5 h-5 accent-blue-500"/>
+              </label>
+            </div>
+            <div>
+              <h2 className="font-semibold text-lg mb-3">Wallpaper Experience</h2>
+              <div className="space-y-3">
+                {[
+                  ["Automatic wallpaper rotation", wallpaperAuto, setWallpaperAuto],
+                  ["Match wallpapers to live weather", weatherSync, setWeatherSync],
+                  ["Atmospheric animations", animations, setAnimations]
+                ].map(([label, value, setter]: any) => (
+                  <label key={label} className="flex items-center justify-between gap-4 rounded-xl bg-slate-800 p-4 cursor-pointer">
+                    <span className="font-medium">{label}</span>
+                    <input type="checkbox" checked={value} onChange={e => setter(e.target.checked)} className="w-5 h-5 accent-blue-500"/>
+                  </label>
+                ))}
+                <label className="block text-sm text-slate-300">Wallpaper change interval
+                  <select value={wallpaperInterval} onChange={e => setWallpaperInterval(e.target.value)} className="mt-2 w-full rounded-xl bg-slate-800 border border-white/10 px-4 py-3 text-white">
+                    <option value="10">Every 10 seconds</option><option value="15">Every 15 seconds</option><option value="30">Every 30 seconds</option><option value="60">Every minute</option><option value="120">Every 2 minutes</option><option value="300">Every 5 minutes</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+            <div>
+              <h2 className="font-semibold text-lg mb-3">Display Preferences</h2>
+              <label className="block text-sm text-slate-300">Clock format
+                <select value={timeFormat} onChange={e => setTimeFormat(e.target.value)} className="mt-2 w-full rounded-xl bg-slate-800 border border-white/10 px-4 py-3 text-white">
+                  <option value="12">12-hour clock</option><option value="24">24-hour clock</option>
+                </select>
+              </label>
+              <label className="block text-sm text-slate-300 mt-4">Appearance
+                <select value={theme} onChange={e => setTheme(e.target.value)} className="mt-2 w-full rounded-xl bg-slate-800 border border-white/10 px-4 py-3 text-white">
+                  <option value="dark">Dark premium</option><option value="light">Light preference</option>
+                </select>
+                <span className="block text-xs text-slate-500 mt-1">Saved as a display preference for future theme support.</span>
+              </label>
+            </div>
           </div>
 
           <button

@@ -603,3 +603,22 @@ button { cursor: pointer; }
     width: min(390px, calc(100vw - 32px)) !important;
   }
 }
+
+
+/* WeatherWise 360 — Islamic Daily Corner */
+.ww-extras-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.ww-islamic-card {
+  min-width:0; padding:22px; border-radius:20px; overflow:hidden;
+  border:1px solid rgba(225,190,110,.28);
+  background:linear-gradient(145deg,rgba(67,51,25,.88),rgba(16,27,43,.97));
+  box-shadow:0 18px 55px rgba(0,0,0,.2),inset 0 1px rgba(255,255,255,.05);
+}
+.ww-islamic-label {color:#f4d58c;font-size:11px;font-weight:800;margin-top:16px}
+.ww-islamic-verse {color:#fff1ca;font-size:19px;line-height:2.1;margin-top:9px}
+.ww-islamic-translation {color:#d7dce6;font-size:13px;line-height:1.9;margin-top:7px}
+.ww-islamic-source {display:block;color:#d5b76f;font-size:10px;margin-top:8px}
+.ww-islamic-divider {height:1px;background:#e6c77a25;margin-top:17px}
+.ww-islamic-link {display:inline-flex;margin-top:18px;padding:10px 13px;border-radius:10px;background:#d7ad4b20;border:1px solid #e6c77a55;color:#ffe5a5;font-size:11px;font-weight:800;text-decoration:none}
+.ww-islamic-link:hover {background:#d7ad4b35}
+@media(max-width:900px){.ww-extras-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:760px){.ww-extras-grid{grid-template-columns:1fr}}

@@ -314,7 +314,13 @@ export default function Home() {
 
     async function applyPreferences() {
       let defaultCity = "Havelian";
-      try { defaultCity = localStorage.getItem("ww360-last-city") || "Havelian"; } catch {}
+      let useGps = true;
+      try {
+        defaultCity = localStorage.getItem("ww360-last-city") || "Havelian";
+        const gpsPreference = localStorage.getItem("ww360-auto-location");
+        if (gpsPreference !== null) useGps = gpsPreference === "true";
+      } catch {}
+      setAutoLocationEnabled(useGps);
 
       if (authUser) {
         const { data: profile } = await supabase
@@ -334,7 +340,7 @@ export default function Home() {
 
       if (!active) return;
 
-      if (navigator.geolocation) {
+      if (useGps && navigator.geolocation) {
         navigator.geolocation.getCurrentPosition(
           async (position) => {
             try {
@@ -781,6 +787,9 @@ export default function Home() {
               <a href="/air-quality" className="ww-launch-card"><span className="ww-launch-icon">🍃</span><b>Air Quality</b><small>Air and pollution insights</small><i>↗</i></a>
               <a href="/prayer-calendar" className="ww-launch-card ww-launch-gold"><span className="ww-launch-icon">🌙</span><b>Prayer & Hijri Calendar</b><small>Prayer times and Islamic dates</small><i>↗</i></a>
               <a href="/astronomy" className="ww-launch-card"><span className="ww-launch-icon">✨</span><b>Astronomy</b><small>Sun, moon and sky</small><i>↗</i></a>
+              <a href="/world-clock" className="ww-launch-card"><span className="ww-launch-icon">🕒</span><b>World Clock</b><small>Live time across the world</small><i>↗</i></a>
+              <a href="/islamic" className="ww-launch-card ww-launch-gold"><span className="ww-launch-icon">🌙</span><b>Islamic Daily Corner</b><small>Quran, duas and reminders</small><i>↗</i></a>
+              <a href="/forecast" className="ww-launch-card"><span className="ww-launch-icon">🔔</span><b>Weather Alerts</b><small>Forecast and weather warnings</small><i>↗</i></a>
               <a href="/history" className="ww-launch-card"><span className="ww-launch-icon">📈</span><b>Climate History</b><small>Historical weather insights</small><i>↗</i></a>
               <a href="/travel-planner" className="ww-launch-card"><span className="ww-launch-icon">✈️</span><b>Travel Planner</b><small>Plan around the weather</small><i>↗</i></a>
               <a href="/community" className="ww-launch-card"><span className="ww-launch-icon">👥</span><b>Team & Community</b><small>Connect with the community</small><i>↗</i></a>

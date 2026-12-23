@@ -17,6 +17,31 @@ const scenes = [
   { id:"citynight", name:"City Lights", icon:"🌃", effect:"aurora", image:"https://images.unsplash.com/photo-1519501025264-65ba15a82390?auto=format&fit=crop&w=2400&q=90", description:"Elegant city skyline after dark" },
   { id:"forest", name:"Emerald Forest", icon:"🌲", effect:"ocean", image:"https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=2400&q=90", description:"Deep green forest atmosphere" },
   { id:"mountain", name:"Alpine Escape", icon:"🏔️", effect:"snow", image:"https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=2400&q=90", description:"Cinematic mountain scenery" }
+  ,{ id:"hunza", name:"Hunza Valley", icon:"🏔️", effect:"snow", image:"https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=2400&q=85", description:"Majestic mountain landscapes" }
+  ,{ id:"lake", name:"Mountain Lake", icon:"🏞️", effect:"ocean", image:"https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=2400&q=85", description:"Still water and alpine peaks" }
+  ,{ id:"waterfall", name:"Waterfall", icon:"💧", effect:"rain", image:"https://images.unsplash.com/photo-1432405972618-c60b0225b8f9?auto=format&fit=crop&w=2400&q=85", description:"A refreshing forest waterfall" }
+  ,{ id:"desert", name:"Golden Desert", icon:"🏜️", effect:"sun", image:"https://images.unsplash.com/photo-1509316785289-025f5b846b35?auto=format&fit=crop&w=2400&q=85", description:"Warm desert dunes" }
+  ,{ id:"coast", name:"Coastal Escape", icon:"⛱️", effect:"ocean", image:"https://images.unsplash.com/photo-1519046904884-53103b34b206?auto=format&fit=crop&w=2400&q=85", description:"Peaceful tropical coast" }
+  ,{ id:"flowers", name:"Spring Blossoms", icon:"🌸", effect:"sun", image:"https://images.unsplash.com/photo-1490750967868-88aa4486c946?auto=format&fit=crop&w=2400&q=85", description:"Colorful spring flowers" }
+  ,{ id:"nightmountain", name:"Starry Mountains", icon:"🌠", effect:"aurora", image:"https://images.unsplash.com/photo-1462331940025-496dfbfc7564?auto=format&fit=crop&w=2400&q=85", description:"A quiet mountain night" }
+  ,{ id:"clouds", name:"Cloud Kingdom", icon:"☁️", effect:"aurora", image:"https://images.unsplash.com/photo-1499346030926-9a72daac6c63?auto=format&fit=crop&w=2400&q=85", description:"Beautiful dramatic clouds" }
+  ,{ id:"mistforest", name:"Misty Forest", icon:"🌫️", effect:"rain", image:"https://images.unsplash.com/photo-1511497584788-876760111969?auto=format&fit=crop&w=2400&q=85", description:"A calm misty woodland" }
+  ,{ id:"river", name:"River Valley", icon:"🏞️", effect:"ocean", image:"https://images.unsplash.com/photo-1433086966358-54859d0ed716?auto=format&fit=crop&w=2400&q=85", description:"River flowing through nature" }
+  ,{ id:"autumn", name:"Autumn Forest", icon:"🍂", effect:"sun", image:"https://images.unsplash.com/photo-1473448912268-2022ce9509d8?auto=format&fit=crop&w=2400&q=85", description:"Warm autumn colors" }
+  ,{ id:"rainwindow", name:"Rainy Window", icon:"🌧️", effect:"rain", image:"https://images.unsplash.com/photo-1519692933481-e162a57d6721?auto=format&fit=crop&w=2400&q=85", description:"Rain falling on a quiet city" }
+  ,{ id:"milkyway", name:"Milky Way", icon:"🌌", effect:"aurora", image:"https://images.unsplash.com/photo-1462331940025-496dfbfc7564?auto=format&fit=crop&w=2400&q=85", description:"A sky full of stars" }
+  ,{ id:"island", name:"Tropical Island", icon:"🏝️", effect:"ocean", image:"https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=2400&q=85", description:"Clear tropical waters" }
+  ,{ id:"countryside", name:"Green Countryside", icon:"🌿", effect:"sun", image:"https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=2400&q=85", description:"Peaceful green fields" }
+  ,{ id:"moonlight", name:"Moonlight Lake", icon:"🌙", effect:"aurora", image:"https://images.unsplash.com/photo-1500534623283-312aade485b7?auto=format&fit=crop&w=2400&q=85", description:"A moonlit natural landscape" }
+  ,{ id:"pinksky", name:"Pink Sunset", icon:"🌇", effect:"sun", image:"https://images.unsplash.com/photo-1495616811223-4d98c6e9c869?auto=format&fit=crop&w=2400&q=85", description:"A colorful evening sky" }
+  ,{ id:"glacier", name:"Blue Glacier", icon:"🧊", effect:"snow", image:"https://images.unsplash.com/photo-1483664852095-d6cc6870702d?auto=format&fit=crop&w=2400&q=85", description:"Icy blue mountain scenery" }
+  ,{ id:"water", name:"Turquoise Water", icon:"💎", effect:"ocean", image:"https://images.unsplash.com/photo-1518837695005-2083093ee35b?auto=format&fit=crop&w=2400&q=85", description:"Clear blue water" }
+  ,{ id:"valley", name:"Green Valley", icon:"🌄", effect:"sun", image:"https://images.unsplash.com/photo-1472396961693-142e6e269027?auto=format&fit=crop&w=2400&q=85", description:"A beautiful open valley" }
+  ,{ id:"citydawn", name:"City Sunrise", icon:"🌆", effect:"sun", image:"https://images.unsplash.com/photo-1519608487953-e999c86e7455?auto=format&fit=crop&w=2400&q=85", description:"A city waking up" }
+  ,{ id:"nightcity", name:"Neon Night", icon:"🌃", effect:"aurora", image:"https://images.unsplash.com/photo-1519608487953-e999c86e7455?auto=format&fit=crop&w=2400&q=85", description:"A cinematic night city" }
+  ,{ id:"meadow", name:"Wildflower Meadow", icon:"🌼", effect:"sun", image:"https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=2400&q=85", description:"Sunlight over a meadow" }
+  ,{ id:"snowforest", name:"Snowy Forest", icon:"🌲", effect:"snow", image:"https://images.unsplash.com/photo-1457269449834-928af64c684d?auto=format&fit=crop&w=2400&q=85", description:"Winter forest scenery" }
+
 ];
 
 type Settings = {
@@ -40,21 +65,21 @@ const initial: Settings = {
   auto: true,
   weatherSync: true,
   animated: true,
-  interval: 30,
+  interval: 15,
   custom: ""
 };
 
 function weatherScenes(weather: WeatherSnapshot): string[] {
   const code = Number(weather.weather_code);
-  if (code >= 95) return ["storm", "rainy"];
-  if ((code >= 71 && code <= 77) || (code >= 85 && code <= 86)) return ["snow", "aurora", "ocean"];
-  if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82) || Number(weather.precipitation) > 0.2) return ["rainy", "ocean", "storm"];
-  if (code === 45 || code === 48) return ["aurora", "ocean"];
-  if (Number(weather.wind_speed_10m) >= 40) return ["storm", "ocean"];
-  if (Number(weather.is_day) === 0) return ["aurora", "ocean"];
-  if (code <= 1) return ["sunny", "ocean"];
-  if (code === 2 || code === 3) return ["ocean", "aurora", "sunny"];
-  return ["sunny", "ocean"];
+  if (code >= 95) return ["storm", "rainy", "clouds", "rainwindow", "ocean", "nightmountain"];
+  if ((code >= 71 && code <= 77) || (code >= 85 && code <= 86)) return ["snow", "aurora", "ocean", "glacier", "snowforest", "mountain", "hunza", "nightmountain"];
+  if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82) || Number(weather.precipitation) > 0.2) return ["rainy", "ocean", "storm", "rainwindow", "mistforest", "waterfall", "clouds", "river"];
+  if (code === 45 || code === 48) return ["aurora", "ocean", "moonlight", "milkyway", "nightmountain", "citynight"];
+  if (Number(weather.wind_speed_10m) >= 40) return ["storm", "ocean", "clouds", "coast", "rainy"];
+  if (Number(weather.is_day) === 0) return ["aurora", "ocean", "moonlight", "milkyway", "nightmountain", "citynight"];
+  if (code <= 1) return ["sunny", "ocean", "dawn", "flowers", "countryside", "meadow", "valley", "island"];
+  if (code === 2 || code === 3) return ["ocean", "aurora", "sunny", "lake", "coast", "river", "clouds", "pinksky"];
+  return ["sunny", "ocean", "dawn", "flowers", "countryside", "meadow", "valley", "island"];
 }
 
 export default function WallpaperManager() {
@@ -72,7 +97,7 @@ export default function WallpaperManager() {
         setSettings({
           ...initial,
           ...parsed,
-          auto: parsed.custom ? false : true
+          auto: parsed.auto !== false && !parsed.custom
         });
       }
     } catch {}
@@ -218,6 +243,7 @@ export default function WallpaperManager() {
 
             <label className="ww-setting-label">Change interval</label>
             <select value={settings.interval} onChange={e => update({ interval: Number(e.target.value) })}>
+              <option value={10}>Every 10 seconds</option>
               <option value={15}>Every 15 seconds</option>
               <option value={20}>Every 20 seconds</option>
               <option value={30}>Every 30 seconds</option>
