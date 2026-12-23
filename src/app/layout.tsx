@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import PresenceTracker from "@/components/PresenceTracker";
 
 export const metadata: Metadata = {
   title: "WeatherWise 360 | Global Weather Intelligence",
@@ -11,7 +12,10 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <PresenceTracker />
+        {children}
+      </body>
     </html>
   );
 }
