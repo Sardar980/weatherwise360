@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import PresenceTracker from "@/components/PresenceTracker";
+import WallpaperManager from "@/components/WallpaperManager";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 
@@ -15,6 +16,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body>
+        <WallpaperManager />
         <PresenceTracker />
         {children}
         <Analytics />

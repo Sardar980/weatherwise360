@@ -6,7 +6,7 @@ import {
   Cloud, Sun, CloudSun, CloudRain, CloudSnow, CloudLightning,
   Wind, Droplets, Gauge, Eye, Sunrise, Sunset, Search,
   MapPin, Navigation, Thermometer, Compass, Activity,
-  CalendarDays, LayoutDashboard, Map, Sparkles, Settings, Plane,
+  CalendarDays, LayoutDashboard, Map, Globe2, Sparkles, Settings, Plane,
   Bell, Menu, RefreshCw, CloudFog, Umbrella, Moon,
   ArrowUpRight, LoaderCircle
 } from "lucide-react";
@@ -299,6 +299,7 @@ export default function Home() {
             <a onClick={() => setMobileMenu(false)} className="nav-link active" href="/"><LayoutDashboard size={18}/> Overview</a>
             <a onClick={() => setMobileMenu(false)} className="nav-link" href="/forecast"><CalendarDays size={18}/> Forecast</a>
             <a onClick={() => setMobileMenu(false)} className="nav-link" href="/maps"><Map size={18}/> Weather Maps</a>
+            <a onClick={() => setMobileMenu(false)} className="nav-link" href="/globe"><Globe2 size={18}/> 3D Globe</a>
             <a onClick={() => setMobileMenu(false)} className="nav-link" href="/air-quality"><Wind size={18}/> Air Quality</a>
             <a onClick={() => setMobileMenu(false)} className="nav-link" href="/astronomy"><Sunrise size={18}/> Astronomy</a>
             <a onClick={() => setMobileMenu(false)} className="nav-link" href="/history"><Activity size={18}/> Climate History</a>
