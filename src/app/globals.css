@@ -529,3 +529,14 @@ button { cursor: pointer; }
 @media(max-width:760px) {
   .ww-extras-grid { grid-template-columns:1fr; }
 }
+
+
+/* WeatherWise 360 compact live-location city search */
+.ww-location-live{min-width:190px!important;max-width:280px}
+.ww-location-search{display:flex;align-items:center;gap:5px;margin-top:3px;width:100%}
+.ww-location-search input{width:100%;min-width:0;height:30px;padding:0 8px 0 29px;border:1px solid #8dcaff35;border-radius:9px;background:#061326;color:#fff;font-size:11px;outline:none}
+.ww-location-search input:focus{border-color:#65baff;box-shadow:0 0 0 2px #38aaff20}
+.ww-location-search input::placeholder{color:#8498b2}
+.ww-location-search button{display:grid;place-items:center;flex:none;width:29px;height:29px;border:1px solid #8dcaff35;border-radius:8px;background:#1c4772;color:#d9efff}
+.ww-location-search button:hover{background:#28649d}
+@media(max-width:700px){.ww-location-live{min-width:0!important;max-width:none;width:100%}.ww-location-search input{height:32px;font-size:12px}}

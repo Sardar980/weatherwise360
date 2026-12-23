@@ -84,6 +84,7 @@ export default function Home() {
 
   const [data, setData] = useState<WeatherData | null>(null);
   const [city, setCity] = useState("Islamabad");
+  const [autoLocationEnabled, setAutoLocationEnabled] = useState(true);
   const [query, setQuery] = useState("");
   const [citySuggestions, setCitySuggestions] = useState<any[]>([]);
   const [searchingCities, setSearchingCities] = useState(false);
@@ -262,6 +263,7 @@ export default function Home() {
   };
 
   const selectCitySuggestion = (place: any) => {
+    setAutoLocationEnabled(false);
     const name = place.name || "Selected location";
     setQuery("");
     setCitySuggestions([]);
@@ -328,6 +330,114 @@ export default function Home() {
     return () => { active = false; };
   }, [authChecked, authUser, supabase, loadWeather, loadWeatherByCoordinates]);
 
+
+  // Continuous GPS tracking: update weather when the user moves to another area.
+  useEffect(() => {
+    if (!authChecked || !autoLocationEnabled) return;
+    if (!navigator.geolocation) {
+      setError("Live location is not supported by this browser.");
+      return;
+    }
+
+    let cancelled = false;
+    let watchId: number | null = null;
+    let lastLatitude: number | null = null;
+    let lastLongitude: number | null = null;
+    let lastUpdate = 0;
+    let lastDetectedCity = "";
+
+    const distanceKm = (a: number, b: number, c: number, d: number) => {
+      const rad = (v: number) => v * Math.PI / 180;
+      const x = Math.sin(rad(c - a) / 2) ** 2 +
+        Math.cos(rad(a)) * Math.cos(rad(c)) * Math.sin(rad(d - b) / 2) ** 2;
+      return 6371 * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
+    };
+
+    const detectPlace = async (latitude: number, longitude: number) => {
+      let cityName = "";
+      let countryName = "";
+
+      // BigDataCloud often provides locality / town / village names.
+      try {
+        const response = await fetch(
+          `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${latitude}&longitude=${longitude}&localityLanguage=en`
+        );
+        if (response.ok) {
+          const result = await response.json();
+          cityName =
+            result.city ||
+            result.locality ||
+            result.localityInfo?.administrative?.find((item: any) =>
+              ["city", "town", "village", "municipality"].includes(String(item.adminLevelType || "").toLowerCase())
+            )?.name ||
+            result.localityInfo?.administrative?.[0]?.name ||
+            result.principalSubdivision ||
+            "";
+          countryName = result.countryName || "";
+        }
+      } catch {}
+
+      // Open-Meteo fallback if the first reverse lookup has no locality.
+      if (!cityName) {
+        try {
+          const response = await fetch(
+            `https://geocoding-api.open-meteo.com/v1/search?name=${latitude},${longitude}&count=1&language=en&format=json`
+          );
+          if (response.ok) {
+            const result = await response.json();
+            cityName = result.results?.[0]?.name || "";
+            countryName = result.results?.[0]?.country || countryName;
+          }
+        } catch {}
+      }
+
+      return { cityName: cityName || "Nearby area", countryName };
+    };
+
+    const onPosition = async (position: GeolocationPosition) => {
+      if (cancelled) return;
+      const { latitude, longitude } = position.coords;
+      const now = Date.now();
+      const moved = lastLatitude === null || lastLongitude === null
+        ? Infinity
+        : distanceKm(lastLatitude, lastLongitude, latitude, longitude);
+
+      // Avoid excessive requests while still checking periodically.
+      if (lastLatitude !== null && moved < 2 && now - lastUpdate < 120000) return;
+
+      lastLatitude = latitude;
+      lastLongitude = longitude;
+      lastUpdate = now;
+
+      const place = await detectPlace(latitude, longitude);
+      if (cancelled) return;
+
+      const cityChanged = place.cityName.toLowerCase() !== lastDetectedCity.toLowerCase();
+      if (cityChanged || !lastDetectedCity || moved >= 2) {
+        lastDetectedCity = place.cityName;
+        loadWeatherByCoordinates(latitude, longitude, place.cityName, place.countryName);
+      }
+    };
+
+    watchId = navigator.geolocation.watchPosition(
+      onPosition,
+      (geoError) => {
+        if (cancelled) return;
+        if (geoError.code === geoError.PERMISSION_DENIED) {
+          setError("Location permission is off. Search for a city or enable location access.");
+        } else {
+          setError("Waiting for a GPS location fix. Your last selected city will remain available.");
+        }
+      },
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 30000 }
+    );
+
+    return () => {
+      cancelled = true;
+      if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+    };
+  }, [authChecked, autoLocationEnabled, loadWeatherByCoordinates]);
+
   useEffect(() => {
     let active = true;
 
@@ -387,6 +497,7 @@ export default function Home() {
     recognition.onresult = (event: any) => {
       const spoken = event.results?.[0]?.[0]?.transcript?.trim();
       if (spoken) {
+        setAutoLocationEnabled(false);
         setQuery(spoken);
         setError("");
         loadWeather(spoken);
@@ -398,6 +509,7 @@ export default function Home() {
   const searchCity = (e: React.FormEvent) => {
     e.preventDefault();
     if (query.trim()) {
+      setAutoLocationEnabled(false);
       loadWeather(query.trim());
       setQuery("");
     }
@@ -408,31 +520,9 @@ export default function Home() {
       setError("Geolocation is not supported by this browser.");
       return;
     }
+    setError("");
     setLoading(true);
-    navigator.geolocation.getCurrentPosition(
-      async (position) => {
-        try {
-          const { latitude, longitude } = position.coords;
-          const response = await fetch(
-            `https://geocoding-api.open-meteo.com/v1/reverse?latitude=${latitude}&longitude=${longitude}&language=en&format=json`
-          );
-          const result = await response.json();
-          const detected = result.results?.[0];
-          loadWeatherByCoordinates(
-            latitude, longitude,
-            detected?.name || "Your location",
-            detected?.country || ""
-          );
-        } catch {
-          setError("Could not find your location.");
-          setLoading(false);
-        }
-      },
-      () => {
-        setError("Location permission was denied. You can search for a city instead.");
-        setLoading(false);
-      }
-    );
+    setAutoLocationEnabled(true);
   };
 
   const weatherAlerts = data && notificationsEnabled ? [
@@ -512,7 +602,42 @@ export default function Home() {
             </div>
             <div className="ww-live-info">
               <div className="ww-clock"><span>LOCAL TIME</span><strong>{liveTime || "--:--:--"}</strong><small>{todayLabel || "Your local date"}</small></div>
-              <div className="ww-location"><span>📍 LOCATION</span><strong>{data ? `${data.city}, ${data.country}` : city}</strong></div>
+              <div className="ww-location ww-location-live">
+                <span>📍 {autoLocationEnabled ? "LIVE LOCATION" : "SELECTED LOCATION"}</span>
+                <strong>{data ? `${data.city}${data.country ? `, ${data.country}` : ""}` : city}</strong>
+                <form onSubmit={searchCity} className="ww-location-search">
+                  <div className="relative min-w-0 flex-1">
+                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={14}/>
+                    <input
+                      value={query}
+                      onFocus={() => setShowSuggestions(true)}
+                      onChange={e => { setQuery(e.target.value); setShowSuggestions(true); }}
+                      placeholder="Search any city..."
+                      autoComplete="off"
+                      aria-label="Search worldwide cities"
+                    />
+                    {showSuggestions && query.trim().length > 0 && (
+                      <div className="absolute left-0 right-0 top-full z-[100] mt-2 max-h-72 min-w-[230px] overflow-y-auto rounded-xl border border-white/10 bg-[#111a2b] p-2 text-left shadow-2xl">
+                        {searchingCities && <div className="p-3 text-xs text-slate-400">Searching worldwide...</div>}
+                        {!searchingCities && citySuggestions.length === 0 && <div className="p-3 text-xs text-slate-400">No matching city found.</div>}
+                        {citySuggestions.map((place, index) => (
+                          <button
+                            key={`${place.id || place.name}-${place.latitude}-${place.longitude}-${index}`}
+                            type="button"
+                            onClick={() => selectCitySuggestion(place)}
+                            className="block w-full rounded-lg px-3 py-2 text-left hover:bg-blue-500/15"
+                          >
+                            <span className="block text-xs font-semibold text-white">{place.name}</span>
+                            <span className="block text-[10px] text-slate-400">{[place.admin1, place.country].filter(Boolean).join(", ")}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <button type="submit" aria-label="Search city"><Search size={14}/></button>
+                  <button type="button" onClick={useMyLocation} aria-label="Enable live GPS" title="Enable live GPS"><Navigation size={14}/></button>
+                </form>
+              </div>
               <div className="ww-temperature"><span>LIVE WEATHER</span><strong>{current ? `${temperature(current.temperature_2m)}°${unit}` : "Loading…"}</strong><small>{condition?.label || "Current conditions"}</small></div>
             </div>
             <div className="flex items-center gap-2">
@@ -637,45 +762,6 @@ export default function Home() {
             </div>
           </section>
 
-          <div className="mb-3">
-            <form onSubmit={searchCity} className="flex gap-2">
-              <div className="relative min-w-0 flex-1">
-                <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" size={19}/>
-                <input
-                  value={query}
-                  onFocus={() => setShowSuggestions(true)}
-                  onChange={e => { setQuery(e.target.value); setShowSuggestions(true); }}
-                  placeholder="Search city — Karachi, Kohat, Kashmir, Toba..."
-                  autoComplete="off"
-                  className="search-box w-full rounded-xl py-3.5 pl-12 pr-4 text-sm"
-                />
-                {showSuggestions && query.trim().length > 0 && (
-                  <div className="absolute left-0 right-0 top-full z-50 mt-2 max-h-80 overflow-y-auto rounded-2xl border border-white/10 bg-[#111a2b] p-2 shadow-2xl">
-                    {searchingCities && <div className="p-3 text-xs text-slate-400">Searching cities worldwide...</div>}
-                    {!searchingCities && citySuggestions.length === 0 && <div className="p-3 text-xs text-slate-400">No matching city found. Try another spelling.</div>}
-                    {citySuggestions.map((place, index) => (
-                      <button
-                        key={`${place.id || place.name}-${place.latitude}-${place.longitude}-${index}`}
-                        type="button"
-                        onClick={() => selectCitySuggestion(place)}
-                        className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-blue-500/10"
-                      >
-                        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-blue-400/10 text-blue-300">📍</span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-semibold text-white">{place.name}</span>
-                          <span className="block truncate text-[11px] text-slate-400">{[place.admin1, place.country].filter(Boolean).join(", ")}</span>
-                        </span>
-                        <span className="text-[10px] text-slate-500">Select</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-              <button className="primary-btn flex items-center gap-2" type="submit"><Search size={17}/><span className="hidden sm:inline">Search</span></button>
-              <button type="button" onClick={startVoiceSearch} className="rounded-xl border border-violet-400/20 bg-violet-500/10 px-3 text-violet-200 hover:bg-violet-500/20" title="Search by voice" aria-label="Voice search"><Mic size={18}/></button>
-              <button type="button" onClick={useMyLocation} className="rounded-xl border border-white/10 bg-white/[.05] px-3 text-slate-200 hover:bg-white/10" title="Use my location"><Navigation size={18}/></button>
-            </form>
-          </div>
 
           {savedCities.length > 0 && (
             <section className="mb-6 rounded-2xl border border-white/[.07] bg-white/[.025] p-4">
@@ -689,7 +775,7 @@ export default function Home() {
               <div className="flex flex-wrap gap-2">
                 {savedCities.map(place => (
                   <div key={place} className="flex items-center gap-1 rounded-xl border border-blue-400/15 bg-blue-400/[.06]">
-                    <button type="button" onClick={() => loadWeather(place)} className="px-3 py-2 text-xs text-blue-100 hover:text-white">📍 {place}</button>
+                    <button type="button" onClick={() => { setAutoLocationEnabled(false); loadWeather(place); }} className="px-3 py-2 text-xs text-blue-100 hover:text-white">📍 {place}</button>
                     <button type="button" onClick={() => removeSavedCity(place)} className="px-2 py-2 text-slate-500 hover:text-red-300" aria-label={`Remove ${place}`}>×</button>
                   </div>
                 ))}
