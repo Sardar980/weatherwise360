@@ -8,8 +8,9 @@ import {
   MapPin, Navigation, Thermometer, Compass, Activity,
   CalendarDays, LayoutDashboard, Map, Globe2, Sparkles, Settings, Plane,
   Bell, Menu, RefreshCw, CloudFog, Umbrella, Moon,
-  ArrowUpRight, LoaderCircle
+  ArrowUpRight, LoaderCircle, Mic
 } from "lucide-react";
+import DailyWisdom from "@/components/DailyWisdom";
 import {
   AreaChart, Area, XAxis, YAxis, Tooltip,
   ResponsiveContainer, CartesianGrid
@@ -157,6 +158,45 @@ export default function Home() {
 
 
 
+
+  const loadWeatherByCoordinates = useCallback(async (
+    latitude: number, longitude: number, cityName: string, countryName: string
+  ) => {
+    setLoading(true);
+    setError("");
+    try {
+      const params = new URLSearchParams({
+        latitude: String(latitude),
+        longitude: String(longitude),
+        current: "temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m,wind_direction_10m,surface_pressure",
+        hourly: "temperature_2m,precipitation_probability,relative_humidity_2m",
+        daily: "weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max",
+        forecast_days: "16",
+        timezone: "auto"
+      });
+      const response = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`);
+      if (!response.ok) throw new Error("Weather service is temporarily unavailable.");
+      const weather = await response.json();
+
+      setData({
+        city: cityName || "Your location",
+        country: countryName || "",
+        latitude,
+        longitude,
+        timezone: weather.timezone,
+        current: weather.current,
+        hourly: weather.hourly,
+        daily: weather.daily
+      });
+      setCity(cityName || "Your location");
+      setUpdated(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Unable to load weather for your location.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     if (!authChecked) return;
 
@@ -192,11 +232,14 @@ export default function Home() {
                 `https://geocoding-api.open-meteo.com/v1/reverse?latitude=${latitude}&longitude=${longitude}&language=en&format=json`
               );
               const result = await response.json();
-              const detectedCity = result.results?.[0]?.name;
-              if (active && detectedCity) loadWeather(detectedCity);
-              else if (active) loadWeather(defaultCity);
+              const detected = result.results?.[0];
+              if (active) loadWeatherByCoordinates(
+                latitude, longitude,
+                detected?.name || "Your location",
+                detected?.country || ""
+              );
             } catch {
-              if (active) loadWeather(defaultCity);
+              if (active) loadWeatherByCoordinates(position.coords.latitude, position.coords.longitude, "Your location", "");
             }
           },
           () => { if (active) loadWeather(defaultCity); },
@@ -210,7 +253,7 @@ export default function Home() {
     applyPreferences();
 
     return () => { active = false; };
-  }, [authChecked, authUser, supabase, loadWeather]);
+  }, [authChecked, authUser, supabase, loadWeather, loadWeatherByCoordinates]);
 
   useEffect(() => {
     let active = true;
@@ -254,6 +297,31 @@ export default function Home() {
   const temperature = (value: number) =>
     Math.round(unit === "C" ? value : value * 9 / 5 + 32);
 
+
+  const startVoiceSearch = () => {
+    const SpeechRecognitionAPI = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognitionAPI) {
+      setError("Voice search is not supported in this browser. Please use Chrome or Edge.");
+      return;
+    }
+    const recognition = new SpeechRecognitionAPI();
+    recognition.lang = "en-US";
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+    recognition.onstart = () => setError("Listening… Please say a city or country.");
+    recognition.onerror = () => setError("Voice search could not hear you. Please try again.");
+    recognition.onend = () => {};
+    recognition.onresult = (event: any) => {
+      const spoken = event.results?.[0]?.[0]?.transcript?.trim();
+      if (spoken) {
+        setQuery(spoken);
+        setError("");
+        loadWeather(spoken);
+      }
+    };
+    recognition.start();
+  };
+
   const searchCity = (e: React.FormEvent) => {
     e.preventDefault();
     if (query.trim()) {
@@ -276,9 +344,12 @@ export default function Home() {
             `https://geocoding-api.open-meteo.com/v1/reverse?latitude=${latitude}&longitude=${longitude}&language=en&format=json`
           );
           const result = await response.json();
-          const name = result.results?.[0]?.name;
-          if (name) loadWeather(name);
-          else setError("Could not identify your location. Search for your city instead.");
+          const detected = result.results?.[0];
+          loadWeatherByCoordinates(
+            latitude, longitude,
+            detected?.name || "Your location",
+            detected?.country || ""
+          );
         } catch {
           setError("Could not find your location.");
           setLoading(false);
@@ -340,6 +411,7 @@ export default function Home() {
             <a onClick={() => setMobileMenu(false)} className="nav-link" href="/globe"><Globe2 size={18}/> 3D Globe</a>
             <a onClick={() => setMobileMenu(false)} className="nav-link" href="/air-quality"><Wind size={18}/> Air Quality</a>
             <a onClick={() => setMobileMenu(false)} className="nav-link" href="/astronomy"><Sunrise size={18}/> Astronomy</a>
+            <a onClick={() => setMobileMenu(false)} className="nav-link text-amber-200" href="/prayer-calendar"><Moon size={18}/> Prayer & Hijri Calendar</a>
             <a onClick={() => setMobileMenu(false)} className="nav-link" href="/history"><Activity size={18}/> Climate History</a>
             <a onClick={() => setMobileMenu(false)} className="nav-link" href="/travel-planner"><Plane size={18}/> Travel Planner</a>
             <a onClick={() => setMobileMenu(false)} className="nav-link" href="/community"><Sparkles size={18}/> Community</a>
@@ -498,8 +570,11 @@ export default function Home() {
               <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search any city or country worldwide..." className="search-box w-full rounded-xl py-3.5 pl-12 pr-4 text-sm" />
             </div>
             <button className="primary-btn flex items-center gap-2" type="submit"><Search size={17}/><span className="hidden sm:inline">Search</span></button>
+            <button type="button" onClick={startVoiceSearch} className="rounded-xl border border-violet-400/20 bg-violet-500/10 px-3 text-violet-200 hover:bg-violet-500/20" title="Search by voice" aria-label="Voice search"><Mic size={18}/></button>
             <button type="button" onClick={useMyLocation} className="rounded-xl border border-white/10 bg-white/[.05] px-3 text-slate-200 hover:bg-white/10" title="Use my location"><Navigation size={18}/></button>
           </form>
+
+          <DailyWisdom />
 
           {error && <div className="mb-5 rounded-xl border border-red-400/20 bg-red-500/10 p-4 text-sm text-red-200">{error}</div>}
 
