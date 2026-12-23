@@ -392,3 +392,27 @@ button { cursor: pointer; }
  .ww-section-caption{display:none}
 }
 @media(max-width:380px){.ww-launch-grid{grid-template-columns:1fr 1fr}.ww-launch-card b{font-size:12px}}
+
+
+/* ===== CINEMATIC 3D PREMIUM HEADER & BRAND ===== */
+.ww-live-info{display:flex;align-items:stretch;gap:9px;flex-wrap:wrap;margin:0 auto 0 18px}
+.ww-live-info>div{display:flex;flex-direction:column;justify-content:center;gap:4px;min-width:112px;padding:10px 13px;border:1px solid #8dcaff35;border-radius:15px;background:linear-gradient(145deg,rgba(16,37,67,.92),rgba(7,17,34,.92));box-shadow:inset 0 1px #ffffff12,0 8px 25px #0003;backdrop-filter:blur(18px)}
+.ww-live-info span{font-size:8px;font-weight:900;letter-spacing:1.7px;color:#83caff}
+.ww-live-info strong{font-size:14px;color:#fff;font-weight:850;white-space:nowrap}
+.ww-live-info .ww-clock strong{font-size:19px;color:#f6d58d;font-variant-numeric:tabular-nums}
+.ww-live-info small{font-size:9px;color:#aabbd2}
+.ww-account-card{border:1px solid #69c9ff55!important;background:linear-gradient(140deg,rgba(16,54,82,.95),rgba(10,22,43,.96))!important;box-shadow:0 8px 28px #0005,inset 0 1px #ffffff15;backdrop-filter:blur(18px)}
+.ww-account-card button{border:1px solid #ff8b8b44;box-shadow:0 4px 16px #ef444422}
+.ww-hero-credit{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:25px;padding:12px 16px;width:max-content;max-width:100%;border:1px solid #f2d28e55;border-radius:14px;background:linear-gradient(110deg,#d4a94a24,#142844aa);box-shadow:0 8px 28px #0004}
+.ww-hero-credit span{font-size:8px;letter-spacing:2px;color:#b9cbe2;font-weight:800}
+.ww-hero-credit strong{font-size:14px;letter-spacing:1.5px;color:#ffdf9b;text-shadow:0 0 18px #e8b95a66}
+.ww-hero-credit i{font-size:8px;font-style:normal;letter-spacing:1.5px;color:#8fcaff}
+.ww-hero-globe{border:1px solid #8bcaff33;box-shadow:inset -22px -18px 55px #020817aa,inset 12px 10px 35px #a5dfff33,0 0 75px #278dff55;animation:ww-earth-float 8s ease-in-out infinite}
+.ww-hero-globe:before{content:"";position:absolute;inset:5%;border-radius:50%;background:repeating-linear-gradient(18deg,transparent 0 17px,#7acaff22 18px 19px,transparent 20px 35px),repeating-linear-gradient(95deg,transparent 0 28px,#a5dfff1c 29px 30px,transparent 31px 48px);box-shadow:inset -35px -15px 55px #020817aa;animation:ww-earth-turn 24s linear infinite}
+.ww-hero-globe:after{content:"";position:absolute;inset:-9%;border:1px solid #76c8ff55;border-radius:50%;transform:rotateX(68deg);box-shadow:0 0 25px #3b9cff33;animation:ww-orbit 12s linear infinite}
+@keyframes ww-earth-float{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-13px) rotate(3deg)}}
+@keyframes ww-earth-turn{to{transform:rotate(360deg)}}
+@keyframes ww-orbit{to{transform:rotate(360deg)}}
+@media(max-width:1100px){.ww-live-info{order:3;width:100%;margin:8px 0 0}.ww-live-info>div{flex:1}}
+@media(max-width:700px){.ww-live-info{gap:6px}.ww-live-info>div{min-width:0;padding:9px}.ww-live-info strong{font-size:11px}.ww-live-info .ww-clock strong{font-size:15px}.ww-live-info span{font-size:7px}.ww-hero-credit{gap:7px}.ww-hero-credit strong{font-size:12px}}
+@media(prefers-reduced-motion:reduce){.ww-hero-globe,.ww-hero-globe:before,.ww-hero-globe:after{animation:none!important}}

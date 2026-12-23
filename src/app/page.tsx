@@ -92,6 +92,17 @@ export default function Home() {
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [updated, setUpdated] = useState("");
   const [todayLabel, setTodayLabel] = useState("");
+  const [liveTime, setLiveTime] = useState("");
+  useEffect(() => {
+    const tick = () => setLiveTime(new Intl.DateTimeFormat("en-US", {
+      hour: "2-digit", minute: "2-digit", second: "2-digit",
+      timeZone: data?.timezone || undefined
+    }).format(new Date()));
+    tick();
+    const timer = window.setInterval(tick, 1000);
+    return () => window.clearInterval(timer);
+  }, [data?.timezone]);
+
 
   const loadWeather = useCallback(async (place: string) => {
     setLoading(true);
@@ -328,8 +339,13 @@ export default function Home() {
               <button onClick={() => setMobileMenu(!mobileMenu)} className="rounded-xl border border-white/10 p-2 text-slate-300 lg:hidden" aria-label="Toggle menu"><Menu size={20}/></button>
               <div>
                 <div className="text-sm text-slate-400">{todayLabel || "Local weather"}</div>
-                <h1 className="mt-1 text-2xl font-bold tracking-tight text-white sm:text-3xl">{authUser ? `Welcome back, ${authUser.name || "there"}` : "Weather Overview"}</h1>
+                <h1 className="mt-1 text-2xl font-bold tracking-tight text-white sm:text-3xl">{authUser ? `Welcome back, ${authUser.name || "there"}` : "Welcome to WeatherWise 360"}</h1>
               </div>
+            </div>
+            <div className="ww-live-info">
+              <div className="ww-clock"><span>LOCAL TIME</span><strong>{liveTime || "--:--:--"}</strong><small>{todayLabel || "Your local date"}</small></div>
+              <div className="ww-location"><span>📍 LOCATION</span><strong>{data ? `${data.city}, ${data.country}` : city}</strong></div>
+              <div className="ww-temperature"><span>LIVE WEATHER</span><strong>{current ? `${temperature(current.temperature_2m)}°${unit}` : "Loading…"}</strong><small>{condition?.label || "Current conditions"}</small></div>
             </div>
             <div className="flex items-center gap-2">
               <button onClick={async () => {
@@ -391,16 +407,15 @@ export default function Home() {
               </div>
               {authChecked && (
                 authUser ? (
-                  <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[.04] px-3 py-2">
+                  <div className="ww-account-card flex items-center gap-2 rounded-xl px-3 py-2">
                     <div className="hidden text-right sm:block">
                       <div className="max-w-[150px] truncate text-xs font-semibold text-white">
                         {authUser.name || authUser.email}
                       </div>
-                      {authUser.name && (
-                        <div className="max-w-[150px] truncate text-[10px] text-slate-400">
-                          {authUser.email}
-                        </div>
-                      )}
+                      <div className="max-w-[190px] truncate text-[10px] text-cyan-200/90">
+                        ✉ {authUser.email}
+                      </div>
+                      <div className="mt-1 text-[9px] font-bold tracking-widest text-emerald-300">● ACCOUNT CONNECTED</div>
                     </div>
                     <button onClick={handleLogout} className="rounded-lg bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-300 hover:bg-red-500/20">
                       Logout
@@ -428,7 +443,7 @@ export default function Home() {
                 <a href="/globe">Explore 3D Earth <span>↗</span></a>
                 <a href="/forecast">View Forecast <span>↗</span></a>
               </div>
-              <div className="ww-hero-credit">Created by <strong>Sardar Mobeen</strong></div>
+              <div className="ww-hero-credit"><span>✦ DESIGNED & CREATED BY</span><strong>SARDAR MوبEEN</strong><i>WEATHERWISE 360</i></div>
             </div>
             <div className="ww-hero-side-note"><span>01 / 360</span><span>ONE PLANET · ONE DASHBOARD</span></div>
           </section>
