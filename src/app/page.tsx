@@ -277,6 +277,7 @@ export default function Home() {
   const current = data?.current;
   const condition = current ? weatherInfo(current.weather_code, current.is_day) : null;
   const MainIcon = condition?.icon || CloudSun;
+  const isOwner = authUser?.email?.toLowerCase() === "sardarmobeen681@gmail.com";
   const chartData = data?.hourly.time.slice(0, 24).map((time, i) => ({
     time: hourLabel(time),
     temp: temperature(data.hourly.temperature_2m[i]),
@@ -294,7 +295,7 @@ export default function Home() {
             </div>
             <div>
               <div className="text-lg font-bold tracking-tight text-white">WeatherWise <span className="text-blue-400">360</span></div>
-              <div className="text-[10px] tracking-[2px] text-slate-500">WEATHER INTELLIGENCE</div>
+              <div className="text-[10px] tracking-[2px] text-slate-400">GLOBAL WEATHER INTELLIGENCE</div><div className="mt-1 text-[10px] font-semibold tracking-wide text-amber-300">Created by Sardar Mobeen</div>
             </div>
           </a>
           <div className="mb-3 px-3 text-[10px] font-bold tracking-[2px] text-slate-600">WORKSPACE</div>
@@ -317,7 +318,7 @@ export default function Home() {
             <div className="mt-3 text-[10px] text-slate-500">POWERED BY OPEN-METEO</div>
           </div>
           <div className="mt-5 border-t border-white/[.07] pt-4">
-            <a onClick={() => setMobileMenu(false)} className="nav-link" href="/admin"><Settings size={18}/> Admin portal</a>
+            {isOwner && <a onClick={() => setMobileMenu(false)} className="nav-link text-amber-300" href="/admin"><Settings size={18}/> Owner Admin Control</a>}
           </div>
         </aside>
 
@@ -413,6 +414,45 @@ export default function Home() {
               )}
             </div>
           </header>
+
+
+          <section className="ww-premium-hero">
+            <div className="ww-hero-globe" aria-hidden="true"></div>
+            <div className="ww-hero-content">
+              <div className="ww-hero-eyebrow"><span className="ww-live-dot"></span> GLOBAL WEATHER INTELLIGENCE</div>
+              <div className="ww-hero-logo"><span className="ww-logo-mark">W<span>360</span></span><span>WEATHERWISE <b>360</b></span></div>
+              <h2>Welcome{authUser?.name ? `, ${authUser.name}` : " to Your World"}.</h2>
+              <h3>Explore the world. Understand the weather.</h3>
+              <p>Your planet, live weather, forecasts and atmospheric insights — beautifully connected in one place.</p>
+              <div className="ww-hero-actions">
+                <a href="/globe">Explore 3D Earth <span>↗</span></a>
+                <a href="/forecast">View Forecast <span>↗</span></a>
+              </div>
+              <div className="ww-hero-credit">Created by <strong>Sardar Mobeen</strong></div>
+            </div>
+            <div className="ww-hero-side-note"><span>01 / 360</span><span>ONE PLANET · ONE DASHBOARD</span></div>
+          </section>
+
+          <section className="ww-launch-section">
+            <div className="ww-section-heading">
+              <div><span>YOUR WEATHER UNIVERSE</span><h2>Explore WeatherWise 360</h2></div>
+              <span className="ww-section-caption">ALL TOOLS IN ONE PLACE</span>
+            </div>
+            <div className="ww-launch-grid">
+              <a href="/globe" className="ww-launch-card"><span className="ww-launch-icon">🌍</span><b>3D Earth Globe</b><small>Explore our living planet</small><i>↗</i></a>
+              <a href="/forecast" className="ww-launch-card"><span className="ww-launch-icon">🌤️</span><b>World Forecast</b><small>Hourly and daily outlook</small><i>↗</i></a>
+              <a href="/maps" className="ww-launch-card"><span className="ww-launch-icon">🗺️</span><b>Weather Maps</b><small>Explore global conditions</small><i>↗</i></a>
+              <a href="/air-quality" className="ww-launch-card"><span className="ww-launch-icon">🍃</span><b>Air Quality</b><small>Air and pollution insights</small><i>↗</i></a>
+              <a href="/prayer-calendar" className="ww-launch-card ww-launch-gold"><span className="ww-launch-icon">🌙</span><b>Prayer & Hijri Calendar</b><small>Prayer times and Islamic dates</small><i>↗</i></a>
+              <a href="/astronomy" className="ww-launch-card"><span className="ww-launch-icon">✨</span><b>Astronomy</b><small>Sun, moon and sky</small><i>↗</i></a>
+              <a href="/history" className="ww-launch-card"><span className="ww-launch-icon">📈</span><b>Climate History</b><small>Historical weather insights</small><i>↗</i></a>
+              <a href="/travel-planner" className="ww-launch-card"><span className="ww-launch-icon">✈️</span><b>Travel Planner</b><small>Plan around the weather</small><i>↗</i></a>
+              <a href="/community" className="ww-launch-card"><span className="ww-launch-icon">👥</span><b>Team & Community</b><small>Connect with the community</small><i>↗</i></a>
+              <a href="/settings" className="ww-launch-card"><span className="ww-launch-icon">⚙️</span><b>Personal Settings</b><small>Manage your preferences</small><i>↗</i></a>
+              <a href="/login" className="ww-launch-card"><span className="ww-launch-icon">👤</span><b>Account & Profile</b><small>Sign in or create account</small><i>↗</i></a>
+              {isOwner && <a href="/admin" className="ww-launch-card ww-launch-admin"><span className="ww-launch-icon">🛡️</span><b>Owner Admin Control</b><small>Users, roles and activity</small><i>↗</i></a>}
+            </div>
+          </section>
 
           <form onSubmit={searchCity} className="mb-6 flex gap-2">
             <div className="relative flex-1">

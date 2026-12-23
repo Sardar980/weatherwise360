@@ -317,3 +317,78 @@ button { cursor: pointer; }
     bottom: 12px !important;
   }
 }
+
+
+
+/* ===== WEATHERWISE 360 | PREMIUM GLOBAL DASHBOARD ===== */
+.weather-shell { isolation:isolate; }
+.sidebar {
+  background:rgba(5,13,29,.88)!important;
+  backdrop-filter:blur(24px);
+  border-right:1px solid rgba(147,197,253,.13)!important;
+}
+.content { position:relative; z-index:2; }
+.ww-premium-hero {
+  min-height:420px; position:relative; isolation:isolate; overflow:hidden;
+  display:flex; align-items:center; margin:8px 0 34px; padding:46px clamp(22px,5vw,66px);
+  border:1px solid rgba(151,194,255,.28); border-radius:30px;
+  background:
+    linear-gradient(90deg,rgba(4,13,31,.97) 0%,rgba(5,18,40,.88) 46%,rgba(5,18,40,.22) 100%),
+    url("https://images.unsplash.com/photo-1614730321146-b6fa6a46bcb4?auto=format&fit=crop&w=2000&q=90") center/cover;
+  box-shadow:0 25px 90px rgba(0,0,0,.38),inset 0 0 65px rgba(67,130,255,.10);
+}
+.ww-premium-hero:before {
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(ellipse at 75% 45%,rgba(41,133,255,.22),transparent 42%),
+  linear-gradient(180deg,transparent 65%,rgba(3,10,24,.45));
+}
+.ww-hero-globe {
+  position:absolute;right:-5%;top:2%;width:min(48%,500px);aspect-ratio:1;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,rgba(94,190,255,.28),rgba(15,83,171,.13) 42%,transparent 69%);
+  filter:drop-shadow(0 0 45px rgba(48,137,255,.35));pointer-events:none;
+}
+.ww-hero-content {position:relative;z-index:2;max-width:670px}
+.ww-hero-eyebrow {display:flex;align-items:center;gap:10px;color:#9ecaff;font-size:10px;font-weight:800;letter-spacing:3px}
+.ww-live-dot {width:8px;height:8px;border-radius:50%;background:#54e6b0;box-shadow:0 0 14px #54e6b0}
+.ww-hero-logo {display:flex;align-items:center;gap:13px;margin:25px 0 18px;color:white;font-size:clamp(18px,2.3vw,26px);font-weight:900;letter-spacing:2px}
+.ww-hero-logo b {color:#77baff}
+.ww-logo-mark {position:relative;display:grid;place-items:center;width:49px;height:49px;border-radius:16px;background:linear-gradient(140deg,#45c8ff,#2453d9 65%,#111b48);border:1px solid #a9e5ff88;box-shadow:0 8px 30px #1679ff55;font-size:28px}
+.ww-logo-mark span {position:absolute;right:-8px;top:-8px;border:1px solid #f7d58c;background:#17233c;color:#ffdb91;border-radius:8px;padding:3px 4px;font-size:9px}
+.ww-hero-content h2 {margin:0;color:#fff;font-size:clamp(34px,5vw,59px);font-weight:850;letter-spacing:-2px;line-height:1.08;text-shadow:0 5px 30px #0008}
+.ww-hero-content h3 {margin:13px 0 0;color:#b8d9ff;font-size:clamp(16px,2vw,23px);font-weight:650}
+.ww-hero-content p {max-width:510px;margin:13px 0 0;color:#b7c8df;font-size:14px;line-height:1.8}
+.ww-hero-actions {display:flex;flex-wrap:wrap;gap:12px;margin-top:25px}
+.ww-hero-actions a {display:flex;gap:18px;align-items:center;padding:13px 19px;border:1px solid #a5caff66;border-radius:13px;background:linear-gradient(130deg,#367ef1,#2145ad);color:white;text-decoration:none;font-size:13px;font-weight:800;box-shadow:0 8px 25px #1457c544;transition:.2s}
+.ww-hero-actions a+ a {background:#ffffff10;backdrop-filter:blur(10px)}
+.ww-hero-actions a:hover {transform:translateY(-3px);filter:brightness(1.15)}
+.ww-hero-credit {margin-top:24px;color:#aabbd1;font-size:11px;letter-spacing:.5px}
+.ww-hero-credit strong {color:#f2d28e}
+.ww-hero-side-note {position:absolute;right:25px;bottom:23px;display:flex;gap:16px;color:#d2e5ff99;font-size:9px;letter-spacing:2px}
+.ww-launch-section {margin-bottom:30px}
+.ww-section-heading {display:flex;justify-content:space-between;align-items:end;gap:14px;margin:0 2px 17px}
+.ww-section-heading>div>span {color:#80b7ff;font-size:9px;font-weight:800;letter-spacing:2.5px}
+.ww-section-heading h2 {margin:5px 0 0;color:#fff;font-size:23px;font-weight:800;letter-spacing:-.5px}
+.ww-section-caption {color:#8192ad;font-size:9px;letter-spacing:1.5px}
+.ww-launch-grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}
+.ww-launch-card {position:relative;display:flex;min-height:142px;flex-direction:column;align-items:flex-start;justify-content:center;gap:8px;overflow:hidden;padding:18px;border:1px solid rgba(151,184,232,.17);border-radius:19px;background:linear-gradient(145deg,rgba(21,39,68,.87),rgba(8,18,36,.88));color:white;text-decoration:none;backdrop-filter:blur(17px);transition:transform .22s,border-color .22s,background .22s;box-shadow:0 12px 30px #0002}
+.ww-launch-card:before {content:"";position:absolute;width:120px;height:120px;right:-50px;top:-55px;border-radius:50%;background:radial-gradient(circle,#4e9dff30,transparent 70%)}
+.ww-launch-card:hover {transform:translateY(-4px);border-color:#77b8ff88;background:linear-gradient(145deg,rgba(35,66,111,.94),rgba(10,25,49,.94))}
+.ww-launch-icon {display:grid;place-items:center;width:38px;height:38px;border:1px solid #8dbdff30;border-radius:12px;background:#5d9cff18;font-size:20px}
+.ww-launch-card b {font-size:13px;font-weight:800}
+.ww-launch-card small {color:#9aacc5;font-size:10px;line-height:1.4}
+.ww-launch-card i {position:absolute;right:16px;top:17px;color:#8ebeff;font-size:17px;font-style:normal}
+.ww-launch-gold {border-color:#d9b76b55;background:linear-gradient(145deg,rgba(80,61,34,.55),rgba(14,24,42,.92))}
+.ww-launch-gold .ww-launch-icon {background:#d8a94720;border-color:#e6c77a55}
+.ww-launch-admin {border-color:#e8c56a66;background:linear-gradient(145deg,rgba(82,61,25,.55),rgba(15,23,40,.95))}
+.ww-launch-admin .ww-launch-icon {background:#e8b84a20;border-color:#e8c56a66}
+@media(max-width:1100px) {.ww-launch-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:700px) {
+ .ww-premium-hero{min-height:390px;padding:30px 22px;background-position:58% center}
+ .ww-hero-globe{width:75%;right:-25%;top:8%;opacity:.65}
+ .ww-hero-side-note{display:none}
+ .ww-launch-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .ww-launch-card{min-height:132px;padding:13px}
+ .ww-section-heading h2{font-size:19px}
+ .ww-section-caption{display:none}
+}
+@media(max-width:380px){.ww-launch-grid{grid-template-columns:1fr 1fr}.ww-launch-card b{font-size:12px}}
