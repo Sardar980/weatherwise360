@@ -1,8 +1,15 @@
 "use client";
 
+import dynamic from "next/dynamic";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import Globe from "react-globe.gl";
 import { ArrowLeft, MapPin, Mountain, Compass, Globe2, Plus, Minus, RotateCcw, Waves, Palmtree, X } from "lucide-react";
+
+const CountryMap = dynamic(() => import("@/components/CountryMap"), {
+ ssr: false,
+ loading: () => <div className="flex h-[560px] items-center justify-center text-cyan-200">Loading country map…</div>
+});
 
 type Props = { type:string; name:string; lat:number; lng:number; detail:string };
 type Feature = any;
@@ -172,7 +179,7 @@ export default function WorldDetail3D({type,name,lat,lng,detail}:Props) {
      <button onClick={goBack} className="mb-3 inline-flex items-center gap-2 rounded-xl border border-cyan-300/30 bg-cyan-300/10 px-4 py-2.5 text-sm font-semibold text-cyan-100 hover:bg-cyan-300/20"><ArrowLeft size={17}/> Back to 3D Globe</button>
      <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[.22em] text-cyan-300"><Globe2 size={15}/> WEATHERWISE 360 · WORLD DISCOVERY</div>
      <h1 className="mt-1 text-3xl font-black sm:text-5xl">{badge} {title}</h1>
-     <p className="mt-1 text-sm text-slate-400">{selected?`${selected.name} · ${selected.detail}`:isCountry?"Interactive country explorer · Select a province, city or natural wonder":detail||"Explore this place on Earth"}</p>
+     <p className="mt-1 text-sm text-slate-400">{selected?`${selected.name} · ${selected.detail}`:isCountry?"Explore the full country map · Select a province, then explore its cities":detail||"Explore this place on Earth"}</p>
     </div>
     <div className="flex flex-wrap gap-2">
      <button onClick={zoomIn} className="rounded-xl border border-white/15 bg-white/[.06] p-3 hover:border-cyan-300" title="Zoom in"><Plus size={19}/></button>
@@ -184,38 +191,19 @@ export default function WorldDetail3D({type,name,lat,lng,detail}:Props) {
    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_370px]">
     <section className="min-w-0 overflow-hidden rounded-[26px] border border-cyan-300/20 bg-[radial-gradient(ellipse_at_center,_#183653_0%,_#09182b_62%,_#050b16_100%)] shadow-[0_20px_90px_rgba(0,0,0,.4)]">
      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
-      <div><div className="text-sm font-bold">LIVE 3D GEOGRAPHIC VIEW</div><div className="text-xs text-slate-400">Drag to rotate · Scroll / pinch to zoom · Tap a region or marker</div></div>
-      <span className="rounded-full border border-cyan-300/20 bg-cyan-300/10 px-3 py-2 text-[10px] text-cyan-100">3D EARTH · INTERACTIVE</span>
+      <div><div className="text-sm font-bold">FULL COUNTRY MAP · ZOOM & EXPLORE</div><div className="text-xs text-slate-400">Zoom in/out · Move the map · Select a province or city from the lists</div></div>
+      <span className="rounded-full border border-cyan-300/20 bg-cyan-300/10 px-3 py-2 text-[10px] text-cyan-100">INTERACTIVE MAP</span>
      </div>
-     <div className="flex justify-center overflow-hidden">
-      <Globe ref={globeRef} width={size.width} height={size.height}
-       backgroundColor="rgba(0,0,0,0)"
-       globeImageUrl="https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg"
-       bumpImageUrl="https://unpkg.com/three-globe/example/img/earth-topology.png"
-       backgroundImageUrl="https://unpkg.com/three-globe/example/img/night-sky.png"
-       showAtmosphere atmosphereColor="#54c8ff" atmosphereAltitude={0.19}
-       polygonsData={polygonData}
-       polygonCapColor={(f:any)=>f.__kind==="country"?"rgba(0,0,0,0)":"rgba(34,211,238,0.20)"}
-       polygonSideColor={()=>"rgba(34,211,238,0.22)"}
-       polygonStrokeColor={(f:any)=>f.__kind==="country"?"#ffffff":"#67e8f9"}
-       polygonAltitude={(f:any)=>f.__kind==="country"?0.008:0.018}
-       polygonLabel={(f:any)=>`<div style="background:#071426;color:white;border:1px solid #22d3ee;padding:8px 12px;border-radius:9px;font-weight:700">${f.__displayName||f.properties?.ADMIN||name}</div>`}
-       onPolygonClick={(f:any)=>{
-        if(f.__kind==="country")return;
-        const r=regions.find(x=>x.feature===f||x.name===f.__displayName);
-        if(r)focus({name:r.name,lat:r.lat,lng:r.lng,detail:r.detail,kind:"region"});
-       }}
-       pointsData={pointData} pointLat="lat" pointLng="lng"
-       pointColor={(p:any)=>p.kind==="city"?"#facc15":p.kind==="mountain"?"#fb923c":p.kind==="island"?"#a78bfa":"#34d399"}
-       pointAltitude={0.035} pointRadius={0.22}
-       pointLabel={(p:any)=>`<div style="background:#071426;color:white;border:1px solid #22d3ee;padding:7px 10px;border-radius:8px">${p.name}<br/><small>${p.detail}</small></div>`}
-       onPointClick={(p:any)=>focus(p)}
-       labelsData={pointData} labelLat="lat" labelLng="lng" labelText="name"
-       labelSize={0.48} labelColor={()=>"#ffffff"} labelDotRadius={0.11} labelAltitude={0.05}
-       enablePointerInteraction animateIn/>
+     <div className="p-2 sm:p-4">
+      <CountryMap
+       feature={selected?.kind === "region" ? regions.find(r => r.name === selected.name)?.feature : countryFeature}
+       center={[selected?.lat ?? lat, selected?.lng ?? lng]}
+       places={selected?.kind === "city" ? [selected] : selected?.kind === "region" ? cities.filter(c => c.detail.toLowerCase().includes(selected.name.toLowerCase())) : cities}
+       title={selected?.name || name}
+      />
      </div>
      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 px-4 py-3 text-[11px] text-slate-400">
-      <span>🟡 Cities　 🟠 Mountains　 🟣 Islands　 🟢 Natural features</span>
+      <span>🟡 Cities　 ·　 Country & province boundaries　 ·　 Zoomable map</span>
       <button onClick={reset} className="text-cyan-200 hover:text-white">Reset country view ↗</button>
      </div>
      {dataLoading&&<p className="px-4 pb-3 text-center text-xs text-cyan-200">Loading geographic boundaries and regions…</p>}
