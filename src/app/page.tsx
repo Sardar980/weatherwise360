@@ -915,9 +915,24 @@ export default function Home() {
             </>
           ) : null}
 
-          <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[.07] py-6 text-[11px] text-slate-600">
-            <span>© 2026 WeatherWise 360 · Global Weather Intelligence</span>
-            <span>Weather data by Open-Meteo · Always verify official local alerts</span>
+          <footer className="ww-creator-footer">
+            <div className="ww-creator-divider"><span></span><i>✦</i><span></span></div>
+            <div className="ww-creator-signature">
+              <div className="ww-creator-emblem">
+                <div className="ww-emblem-orbit"></div>
+                <div className="ww-emblem-core">SM</div>
+                <span className="ww-emblem-star">✦</span>
+              </div>
+              <div className="ww-creator-name">SARDAR <b>MOBEEN</b></div>
+              <div className="ww-creator-role">FOUNDER <span>✧</span> CREATOR</div>
+              <div className="ww-creator-credit">DESIGNED &amp; CREATED BY <strong>SARDAR MOBEEN</strong></div>
+              <div className="ww-creator-tagline">IMAGINATION · INNOVATION · EXCELLENCE</div>
+            </div>
+            <div className="ww-creator-bottom">
+              <span>© 2026 WeatherWise 360</span>
+              <span>GLOBAL WEATHER INTELLIGENCE</span>
+              <span>Weather data by Open-Meteo</span>
+            </div>
           </footer>
         </section>
       </div>
