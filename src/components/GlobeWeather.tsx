@@ -41,6 +41,7 @@ export default function GlobeWeather() {
   const [size, setSize] = useState({ width: 850, height: 560 });
   const [countries, setCountries] = useState<CountryFeature[]>([]);
   const [countriesLoading, setCountriesLoading] = useState(true);
+  const [countryQuery, setCountryQuery] = useState("");
 
   const countryName = (feature: CountryFeature) =>
     String(feature.properties?.ADMIN || feature.properties?.name || feature.properties?.NAME || "Unknown country");
@@ -167,6 +168,19 @@ export default function GlobeWeather() {
       });
     }
   }
+
+  const filteredCountries = countryLabels
+    .filter(item => item.name.toLowerCase().includes(countryQuery.toLowerCase()))
+    .slice(0, 15);
+
+  const chooseCountry = (item: {name: string; lat: number; lng: number}) => {
+    loadWeather({
+      name: item.name,
+      country: item.name,
+      lat: item.lat,
+      lng: item.lng
+    });
+  };
 
   const markers = cities.map(city => ({
     ...city,
@@ -305,6 +319,32 @@ export default function GlobeWeather() {
               {cities.slice(0, 8).map(city => (
                 <button key={city.name} onClick={() => loadWeather(city)} className={`rounded-lg border px-2.5 py-2 text-xs ${selected.name === city.name ? "border-cyan-400/50 bg-cyan-400/10 text-cyan-200" : "border-white/10 text-slate-400 hover:bg-white/10"}`}>
                   {city.name}
+                </button>
+              ))}
+            </div>
+            <div className="my-5 h-px bg-white/10"/>
+            <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-cyan-300">
+              Select Any Country
+            </p>
+            <input
+              value={countryQuery}
+              onChange={e => setCountryQuery(e.target.value)}
+              placeholder="Search Pakistan, India, Turkey..."
+              className="mb-3 w-full rounded-xl border border-white/10 bg-white/[.06] px-3 py-3 text-sm text-white outline-none placeholder:text-slate-500 focus:border-cyan-400"
+            />
+            <div className="grid grid-cols-2 gap-2">
+              {filteredCountries.map(item => (
+                <button
+                  key={item.name}
+                  onClick={() => chooseCountry(item)}
+                  className={`rounded-xl border px-3 py-2.5 text-left text-xs transition ${
+                    selected.country === item.name
+                      ? "border-cyan-400 bg-cyan-400/20 text-cyan-200"
+                      : "border-white/10 bg-white/[.04] text-slate-300 hover:border-cyan-400/60 hover:bg-cyan-400/10"
+                  }`}
+                >
+                  <span className="mr-1 text-cyan-400">●</span>
+                  {item.name}
                 </button>
               ))}
             </div>
