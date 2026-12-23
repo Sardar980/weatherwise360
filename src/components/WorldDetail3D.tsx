@@ -172,8 +172,8 @@ export default function WorldDetail3D({type,name,lat,lng,detail}:Props) {
   </section>;
  };
 
- return <main className="min-h-screen bg-[#040a14] px-3 py-4 text-white sm:px-6">
-  <div className="mx-auto max-w-[1700px]">
+ return <main className="min-h-screen w-full bg-[#040a14] px-2 py-3 text-white sm:px-4">
+  <div className="mx-auto w-full max-w-none">
    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
     <div>
      <button onClick={goBack} className="mb-3 inline-flex items-center gap-2 rounded-xl border border-cyan-300/30 bg-cyan-300/10 px-4 py-2.5 text-sm font-semibold text-cyan-100 hover:bg-cyan-300/20"><ArrowLeft size={17}/> Back to 3D Globe</button>
@@ -188,13 +188,13 @@ export default function WorldDetail3D({type,name,lat,lng,detail}:Props) {
     </div>
    </div>
 
-   <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_370px]">
+   <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_390px]">
     <section className="min-w-0 overflow-hidden rounded-[26px] border border-cyan-300/20 bg-[radial-gradient(ellipse_at_center,_#183653_0%,_#09182b_62%,_#050b16_100%)] shadow-[0_20px_90px_rgba(0,0,0,.4)]">
      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
       <div><div className="text-sm font-bold">FULL COUNTRY MAP · ZOOM & EXPLORE</div><div className="text-xs text-slate-400">Zoom in/out · Move the map · Select a province or city from the lists</div></div>
       <span className="rounded-full border border-cyan-300/20 bg-cyan-300/10 px-3 py-2 text-[10px] text-cyan-100">INTERACTIVE MAP</span>
      </div>
-     <div className="p-2 sm:p-4">
+     <div className="p-1 sm:p-2">
       <CountryMap
        feature={selected?.kind === "region" ? regions.find(r => r.name === selected.name)?.feature : countryFeature}
        center={[selected?.lat ?? lat, selected?.lng ?? lng]}
