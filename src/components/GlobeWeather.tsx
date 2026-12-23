@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Globe from "react-globe.gl";
 import { Search, MapPin, LoaderCircle, Thermometer, Droplets, Wind, Globe2 } from "lucide-react";
 
 type City = { name: string; country: string; lat: number; lng: number };
+type CountryFeature = { properties?: Record<string, any>; geometry?: { type: string; coordinates: any }; [key: string]: any };
 type Weather = {
   temperature: number;
   feelsLike: number;
@@ -38,6 +39,44 @@ export default function GlobeWeather() {
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState("");
   const [size, setSize] = useState({ width: 850, height: 560 });
+  const [countries, setCountries] = useState<CountryFeature[]>([]);
+  const [countriesLoading, setCountriesLoading] = useState(true);
+
+  const countryName = (feature: CountryFeature) =>
+    String(feature.properties?.ADMIN || feature.properties?.name || feature.properties?.NAME || "Unknown country");
+
+  const countryCenter = (feature: CountryFeature) => {
+    const geometry = feature.geometry;
+    if (!geometry) return { lat: 0, lng: 0 };
+    const polygons = geometry.type === "Polygon" ? [geometry.coordinates] :
+      geometry.type === "MultiPolygon" ? geometry.coordinates : [];
+    const ring = polygons.map((polygon: any[]) => polygon[0] || [])
+      .sort((a: any[], b: any[]) => b.length - a.length)[0] || [];
+    if (!ring.length) return { lat: 0, lng: 0 };
+    const sum = ring.reduce((acc: {lat:number;lng:number}, point: number[]) => ({
+      lat: acc.lat + point[1], lng: acc.lng + point[0]
+    }), {lat:0,lng:0});
+    return { lat: sum.lat / ring.length, lng: sum.lng / ring.length };
+  };
+
+  const countryLabels = useMemo(
+    () => countries.map(feature => ({ ...countryCenter(feature), name: countryName(feature) })),
+    [countries]
+  );
+
+  useEffect(() => {
+    let active = true;
+    fetch("https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_admin_0_countries.geojson")
+      .then(response => {
+        if (!response.ok) throw new Error("Country map unavailable");
+        return response.json();
+      })
+      .then(data => { if (active) setCountries(data.features || []); })
+      .catch(() => { if (active) setError("Country borders could not load. Refresh the page."); })
+      .finally(() => { if (active) setCountriesLoading(false); });
+    return () => { active = false; };
+  }, []);
+
 
   useEffect(() => {
     const resize = () => setSize({
@@ -164,10 +203,11 @@ export default function GlobeWeather() {
         <div className="grid gap-5 xl:grid-cols-[1fr_310px]">
           <section className="overflow-hidden rounded-3xl border border-white/10 bg-[#0b1424]">
             <div className="flex items-center justify-between border-b border-white/[.07] px-4 py-3">
-              <span className="text-sm font-medium text-slate-300">Interactive Earth</span>
-              <span className="text-xs text-cyan-300">Drag to rotate · Scroll to zoom · Click to explore</span>
+              <span className="text-sm font-medium text-slate-300">Interactive Earth · {countries.length || "—"} countries</span>
+              <span className="text-xs text-cyan-300">Drag to rotate · Scroll to zoom · Click any country</span>
             </div>
-            <div className="flex justify-center overflow-hidden">
+            <div className="relative flex justify-center overflow-hidden">
+              {countriesLoading && <div className="absolute z-10 mt-4 rounded-lg bg-slate-950/80 px-3 py-2 text-xs text-cyan-200">Loading country borders and names…</div>}
               <Globe
                 width={size.width}
                 height={size.height}
@@ -178,6 +218,36 @@ export default function GlobeWeather() {
                 showAtmosphere
                 atmosphereColor="#55b9ff"
                 atmosphereAltitude={0.18}
+
+                polygonsData={countries}
+                polygonCapColor={(feature: object) =>
+                  countryName(feature as CountryFeature) === selected.country
+                    ? "rgba(34,211,238,0.30)" : "rgba(34,211,238,0.09)"}
+                polygonSideColor={() => "rgba(20,184,166,0.08)"}
+                polygonStrokeColor={() => "rgba(148,220,255,0.8)"}
+                polygonAltitude={(feature: object) =>
+                  countryName(feature as CountryFeature) === selected.country ? 0.012 : 0.004}
+                polygonLabel={(feature: object) =>
+                  `<div style="padding:7px 10px;border-radius:8px;background:#071426;color:white;border:1px solid #22d3ee;font-weight:600">${countryName(feature as CountryFeature)}</div>`}
+                onPolygonClick={(feature: object) => {
+                  const country = countryName(feature as CountryFeature);
+                  const center = countryCenter(feature as CountryFeature);
+                  loadWeather({ name: country, country, lat: center.lat, lng: center.lng });
+                }}
+                labelsData={countryLabels}
+                labelLat="lat"
+                labelLng="lng"
+                labelText="name"
+                labelSize={(label: object) =>
+                  (label as {name:string}).name === selected.country ? 1.15 : 0.62}
+                labelDotRadius={0.12}
+                labelColor={() => "rgba(255,255,255,0.95)"}
+                labelResolution={2}
+                labelAltitude={0.012}
+                onLabelClick={(label: object) => {
+                  const item = label as {name:string;lat:number;lng:number};
+                  loadWeather({name:item.name,country:item.name,lat:item.lat,lng:item.lng});
+                }}
                 pointsData={markers}
                 pointLat="lat"
                 pointLng="lng"
@@ -240,7 +310,7 @@ export default function GlobeWeather() {
             </div>
           </aside>
         </div>
-        <p className="mt-4 text-center text-xs text-slate-600">Weather data: Open-Meteo · Globe imagery: Three Globe</p>
+        <p className="mt-4 text-center text-xs text-slate-600">Tap a country or its name to explore · Weather data: Open-Meteo · Country boundaries: Natural Earth</p>
       </div>
     </div>
   );
