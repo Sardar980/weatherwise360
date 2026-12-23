@@ -83,6 +83,20 @@ export default function Home() {
   const [authChecked, setAuthChecked] = useState(false);
 
   const [data, setData] = useState<WeatherData | null>(null);
+
+  // Share live weather with the global wallpaper manager.
+  useEffect(() => {
+    if (!data?.current || typeof window === "undefined") return;
+    const snapshot = {
+      weather_code: data.current.weather_code,
+      is_day: data.current.is_day,
+      precipitation: data.current.precipitation,
+      wind_speed_10m: data.current.wind_speed_10m
+    };
+    try { localStorage.setItem("ww360-current-weather", JSON.stringify(snapshot)); } catch {}
+    window.dispatchEvent(new CustomEvent("ww360-weather-update", { detail: snapshot }));
+  }, [data]);
+
   const [city, setCity] = useState("Islamabad");
   const [autoLocationEnabled, setAutoLocationEnabled] = useState(true);
   const [query, setQuery] = useState("");

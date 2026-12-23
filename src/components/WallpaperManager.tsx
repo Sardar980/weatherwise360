@@ -1,64 +1,64 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ImagePlus, Palette, RotateCw, X, Sparkles, Play, Pause } from "lucide-react";
+import { ImagePlus, Palette, RotateCw, X, Sparkles, Play, Pause, CloudSun } from "lucide-react";
 
 const KEY = "weatherwise360-wallpaper-v2";
+const WEATHER_KEY = "ww360-current-weather";
 
 const scenes = [
-  {
-    id: "sunny", name: "Sunny", icon: "☀️", effect: "sun",
-    image: "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=2400&q=90",
-    description: "Golden sunlight and beautiful skies"
-  },
-  {
-    id: "rainy", name: "Rainy City", icon: "🌧️", effect: "rain",
-    image: "https://images.unsplash.com/photo-1519608487953-e999c86e7455?auto=format&fit=crop&w=2400&q=90",
-    description: "A cinematic city under the rain"
-  },
-  {
-    id: "snow", name: "Snowfall", icon: "❄️", effect: "snow",
-    image: "https://images.unsplash.com/photo-1418985991508-e47386d96a71?auto=format&fit=crop&w=2400&q=90",
-    description: "Beautiful snowy mountain landscape"
-  },
-  {
-    id: "aurora", name: "Aurora", icon: "🌌", effect: "aurora",
-    image: "https://images.unsplash.com/photo-1531366936337-7c912a4589a7?auto=format&fit=crop&w=2400&q=90",
-    description: "Northern lights in a magical night sky"
-  },
-  {
-    id: "ocean", name: "Ocean", icon: "🌊", effect: "ocean",
-    image: "https://images.unsplash.com/photo-1500375592092-40eb2168fd21?auto=format&fit=crop&w=2400&q=90",
-    description: "Immersive ocean and rolling waves"
-  },
-  {
-    id: "storm", name: "Thunderstorm", icon: "⛈️", effect: "storm",
-    image: "https://images.unsplash.com/photo-1500673922987-e212871fec22?auto=format&fit=crop&w=2400&q=90",
-    description: "Dramatic clouds and storm atmosphere"
-  }
+  { id:"sunny", name:"Sunny", icon:"☀️", effect:"sun", image:"https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=2400&q=90", description:"Golden sunlight and beautiful skies" },
+  { id:"rainy", name:"Rainy City", icon:"🌧️", effect:"rain", image:"https://images.unsplash.com/photo-1519608487953-e999c86e7455?auto=format&fit=crop&w=2400&q=90", description:"A cinematic city under the rain" },
+  { id:"snow", name:"Snowfall", icon:"❄️", effect:"snow", image:"https://images.unsplash.com/photo-1418985991508-e47386d96a71?auto=format&fit=crop&w=2400&q=90", description:"Beautiful snowy mountain landscape" },
+  { id:"aurora", name:"Aurora", icon:"🌌", effect:"aurora", image:"https://images.unsplash.com/photo-1531366936337-7c912a4589a7?auto=format&fit=crop&w=2400&q=90", description:"Northern lights in a magical night sky" },
+  { id:"ocean", name:"Ocean", icon:"🌊", effect:"ocean", image:"https://images.unsplash.com/photo-1500375592092-40eb2168fd21?auto=format&fit=crop&w=2400&q=90", description:"Immersive ocean and rolling waves" },
+  { id:"storm", name:"Thunderstorm", icon:"⛈️", effect:"storm", image:"https://images.unsplash.com/photo-1500673922987-e212871fec22?auto=format&fit=crop&w=2400&q=90", description:"Dramatic clouds and storm atmosphere" }
 ];
 
 type Settings = {
   scene: string;
   auto: boolean;
+  weatherSync: boolean;
   animated: boolean;
   interval: number;
   custom: string;
 };
 
+type WeatherSnapshot = {
+  weather_code: number;
+  is_day: number;
+  precipitation: number;
+  wind_speed_10m: number;
+};
+
 const initial: Settings = {
   scene: "sunny",
   auto: false,
+  weatherSync: true,
   animated: true,
-  interval: 20,
+  interval: 30,
   custom: ""
 };
+
+function weatherScenes(weather: WeatherSnapshot): string[] {
+  const code = Number(weather.weather_code);
+  if (code >= 95) return ["storm", "rainy"];
+  if ((code >= 71 && code <= 77) || (code >= 85 && code <= 86)) return ["snow"];
+  if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82) || Number(weather.precipitation) > 0.2) return ["rainy", "ocean", "storm"];
+  if (code === 45 || code === 48) return ["aurora", "ocean"];
+  if (Number(weather.wind_speed_10m) >= 40) return ["storm", "ocean"];
+  if (Number(weather.is_day) === 0) return ["aurora", "ocean"];
+  if (code <= 1) return ["sunny", "ocean"];
+  if (code === 2 || code === 3) return ["ocean", "aurora", "sunny"];
+  return ["sunny", "ocean"];
+}
 
 export default function WallpaperManager() {
   const [settings, setSettings] = useState<Settings>(initial);
   const [ready, setReady] = useState(false);
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState("");
+  const [weatherPool, setWeatherPool] = useState<string[]>(scenes.map(s => s.id));
 
   useEffect(() => {
     try {
@@ -69,25 +69,56 @@ export default function WallpaperManager() {
   }, []);
 
   useEffect(() => {
+    if (!ready) return;
+
+    const applyWeather = (weather: WeatherSnapshot) => {
+      if (!weather || !Number.isFinite(Number(weather.weather_code))) return;
+      const pool = weatherScenes(weather);
+      setWeatherPool(pool);
+      setSettings(current => {
+        if (!current.weatherSync || current.custom) return current;
+        const next = { ...current, scene: pool[0] };
+        try { localStorage.setItem(KEY, JSON.stringify(next)); } catch {}
+        return next;
+      });
+    };
+
+    try {
+      const savedWeather = localStorage.getItem(WEATHER_KEY);
+      if (savedWeather) applyWeather(JSON.parse(savedWeather));
+    } catch {}
+
+    const listener = (event: Event) => {
+      const detail = (event as CustomEvent<WeatherSnapshot>).detail;
+      applyWeather(detail);
+    };
+    window.addEventListener("ww360-weather-update", listener);
+    return () => window.removeEventListener("ww360-weather-update", listener);
+  }, [ready, settings.weatherSync]);
+
+  useEffect(() => {
     if (!ready || !settings.auto || settings.custom) return;
     const timer = window.setInterval(() => {
       setSettings(current => {
-        const index = scenes.findIndex(s => s.id === current.scene);
-        const next = { ...current, scene: scenes[(index + 1) % scenes.length].id };
+        if (!current.auto || current.custom) return current;
+        const pool = current.weatherSync ? weatherPool : scenes.map(s => s.id);
+        const usable = pool.length ? pool : scenes.map(s => s.id);
+        const index = usable.indexOf(current.scene);
+        const next = { ...current, scene: usable[(index + 1) % usable.length] };
         try { localStorage.setItem(KEY, JSON.stringify(next)); } catch {}
         return next;
       });
     }, settings.interval * 1000);
     return () => window.clearInterval(timer);
-  }, [ready, settings.auto, settings.interval, settings.custom]);
+  }, [ready, settings.auto, settings.interval, settings.custom, settings.weatherSync, weatherPool]);
 
-  function update(patch: Partial<Settings>) {
+  function update(patch: Partial<Settings>, notice = "Your atmosphere has been updated.") {
     setSettings(current => {
       const next = { ...current, ...patch };
       try { localStorage.setItem(KEY, JSON.stringify(next)); } catch {}
       return next;
     });
-    setMessage("Your atmosphere has been updated.");
+    setMessage(notice);
   }
 
   function upload(file?: File) {
@@ -103,8 +134,9 @@ export default function WallpaperManager() {
     const reader = new FileReader();
     reader.onload = () => update({
       custom: String(reader.result),
-      auto: false
-    });
+      auto: false,
+      weatherSync: false
+    }, "Your personal wallpaper is now active.");
     reader.readAsDataURL(file);
   }
 
@@ -122,8 +154,7 @@ export default function WallpaperManager() {
 
       <div className="ww-wallpaper-control">
         <button className="ww-wallpaper-button" onClick={() => setOpen(v => !v)}>
-          <Palette size={17} /> Atmosphere
-          <Sparkles size={14} />
+          <Palette size={17} /> Atmosphere <Sparkles size={14} />
         </button>
 
         {open && (
@@ -131,27 +162,26 @@ export default function WallpaperManager() {
             <div className="ww-wallpaper-heading">
               <div>
                 <h3>Choose your world</h3>
-                <p>Immersive weather wallpapers</p>
+                <p>Weather-aware immersive wallpapers</p>
               </div>
               <button className="ww-close" onClick={() => setOpen(false)}><X size={19}/></button>
             </div>
 
             <div className="ww-current-scene">
-              <div className="ww-current-preview"
-                style={{ backgroundImage: `url("${background}")` }} />
+              <div className="ww-current-preview" style={{ backgroundImage: `url("${background}")` }} />
               <div>
                 <strong>{settings.custom ? "Your wallpaper" : active.name}</strong>
-                <p>{settings.custom ? "Custom scene" : active.description}</p>
+                <p>{settings.custom ? "Your personal scene" : active.description}</p>
+                <p>{settings.weatherSync && !settings.custom ? "Live weather sync enabled" : "Manual / selected scene"}</p>
               </div>
             </div>
 
             <div className="ww-scene-grid">
               {scenes.map(scene => (
                 <button key={scene.id}
-                  onClick={() => update({ scene: scene.id, custom: "" })}
+                  onClick={() => update({ scene: scene.id, custom: "", auto: false, weatherSync: false }, `${scene.name} wallpaper selected.`)}
                   className={`ww-scene-choice ${!settings.custom && settings.scene === scene.id ? "selected" : ""}`}>
-                  <span className="ww-scene-thumb"
-                    style={{ backgroundImage: `url("${scene.image}")` }}>
+                  <span className="ww-scene-thumb" style={{ backgroundImage: `url("${scene.image}")` }}>
                     <span>{scene.icon}</span>
                   </span>
                   <span className="ww-scene-name">{scene.name}</span>
@@ -160,21 +190,29 @@ export default function WallpaperManager() {
             </div>
 
             <div className="ww-setting-row">
-              <div><strong><RotateCw size={16}/> Auto change</strong><small>Automatically change scenes</small></div>
+              <div><strong><CloudSun size={16}/> Live weather wallpapers</strong><small>Match the background to current conditions</small></div>
+              <button className={`ww-toggle ${settings.weatherSync ? "on" : ""}`}
+                onClick={() => update({ weatherSync: !settings.weatherSync, custom: "" }, settings.weatherSync ? "Weather sync turned off." : "Live weather sync turned on.")}>
+                <span />
+              </button>
+            </div>
+
+            <div className="ww-setting-row">
+              <div><strong><RotateCw size={16}/> Auto change</strong><small>{settings.weatherSync ? "Rotate weather-matching scenes" : "Rotate all wallpaper scenes"}</small></div>
               <button className={`ww-toggle ${settings.auto ? "on" : ""}`}
-                onClick={() => update({ auto: !settings.auto, custom: "" })}>
+                onClick={() => update({ auto: !settings.auto, custom: "" }, settings.auto ? "Automatic changing paused." : "Automatic changing started.")}>
                 <span />
               </button>
             </div>
 
             <label className="ww-setting-label">Change interval</label>
-            <select value={settings.interval}
-              onChange={e => update({ interval: Number(e.target.value) })}>
+            <select value={settings.interval} onChange={e => update({ interval: Number(e.target.value) })}>
               <option value={15}>Every 15 seconds</option>
               <option value={20}>Every 20 seconds</option>
               <option value={30}>Every 30 seconds</option>
               <option value={60}>Every minute</option>
               <option value={120}>Every 2 minutes</option>
+              <option value={300}>Every 5 minutes</option>
             </select>
 
             <div className="ww-setting-row">
@@ -191,8 +229,8 @@ export default function WallpaperManager() {
             </label>
 
             {settings.custom && (
-              <button className="ww-reset" onClick={() => update({ custom: "", scene: "sunny" })}>
-                Restore default wallpapers
+              <button className="ww-reset" onClick={() => update({ custom: "", scene: "sunny", weatherSync: true })}>
+                Restore weather wallpapers
               </button>
             )}
             {message && <p className="ww-message">{message}</p>}
