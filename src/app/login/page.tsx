@@ -81,7 +81,7 @@ export default function LoginPage() {
     "Welcome back";
 
   return (
-    <main className="min-h-screen flex items-center justify-center bg-slate-950 px-4 py-10 text-white">
+    <main className="relative z-10 min-h-screen flex items-center justify-center bg-slate-950 px-4 py-10 text-white">
       <div className="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-8 shadow-2xl">
         <div className="mb-8 text-center">
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-600 text-2xl">☀</div>

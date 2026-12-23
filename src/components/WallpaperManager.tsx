@@ -43,7 +43,7 @@ const initial: Settings = {
 function weatherScenes(weather: WeatherSnapshot): string[] {
   const code = Number(weather.weather_code);
   if (code >= 95) return ["storm", "rainy"];
-  if ((code >= 71 && code <= 77) || (code >= 85 && code <= 86)) return ["snow"];
+  if ((code >= 71 && code <= 77) || (code >= 85 && code <= 86)) return ["snow", "aurora", "ocean"];
   if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82) || Number(weather.precipitation) > 0.2) return ["rainy", "ocean", "storm"];
   if (code === 45 || code === 48) return ["aurora", "ocean"];
   if (Number(weather.wind_speed_10m) >= 40) return ["storm", "ocean"];
@@ -154,7 +154,7 @@ export default function WallpaperManager() {
 
       <div className="ww-wallpaper-control">
         <button className="ww-wallpaper-button" onClick={() => setOpen(v => !v)}>
-          <Palette size={17} /> Atmosphere <Sparkles size={14} />
+          <Palette size={17} /> Wallpapers <Sparkles size={14} />
         </button>
 
         {open && (
