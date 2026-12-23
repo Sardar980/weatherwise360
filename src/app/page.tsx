@@ -94,10 +94,18 @@ export default function Home() {
   const [todayLabel, setTodayLabel] = useState("");
   const [liveTime, setLiveTime] = useState("");
   useEffect(() => {
-    const tick = () => setLiveTime(new Intl.DateTimeFormat("en-US", {
-      hour: "2-digit", minute: "2-digit", second: "2-digit",
-      timeZone: data?.timezone || undefined
-    }).format(new Date()));
+    const tick = () => {
+      const now = new Date();
+      const zone = data?.timezone || undefined;
+      setLiveTime(new Intl.DateTimeFormat("en-US", {
+        hour: "2-digit", minute: "2-digit", second: "2-digit",
+        timeZone: zone
+      }).format(now));
+      setTodayLabel(new Intl.DateTimeFormat("en-US", {
+        weekday: "long", year: "numeric", month: "long", day: "numeric",
+        timeZone: zone
+      }).format(now));
+    };
     tick();
     const timer = window.setInterval(tick, 1000);
     return () => window.clearInterval(timer);
@@ -147,14 +155,7 @@ export default function Home() {
     }
   }, []);
 
-  useEffect(() => {
-    setTodayLabel(new Date().toLocaleDateString("en-US", {
-      weekday: "long",
-      year: "numeric",
-      month: "long",
-      day: "numeric"
-    }));
-  }, []); 
+
 
   useEffect(() => {
     if (!authChecked) return;
@@ -180,7 +181,30 @@ export default function Home() {
         }
       }
 
-      if (active) loadWeather(defaultCity);
+      if (!active) return;
+
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          async (position) => {
+            try {
+              const { latitude, longitude } = position.coords;
+              const response = await fetch(
+                `https://geocoding-api.open-meteo.com/v1/reverse?latitude=${latitude}&longitude=${longitude}&language=en&format=json`
+              );
+              const result = await response.json();
+              const detectedCity = result.results?.[0]?.name;
+              if (active && detectedCity) loadWeather(detectedCity);
+              else if (active) loadWeather(defaultCity);
+            } catch {
+              if (active) loadWeather(defaultCity);
+            }
+          },
+          () => { if (active) loadWeather(defaultCity); },
+          { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
+        );
+      } else {
+        loadWeather(defaultCity);
+      }
     }
 
     applyPreferences();
@@ -300,9 +324,8 @@ export default function Home() {
       <div className="mx-auto flex min-h-screen max-w-[1600px]">
         <aside className={`${mobileMenu ? "fixed inset-y-0 left-0 z-50 flex" : "hidden"} sidebar flex-col border-r border-white/[.07] bg-[#0b1220] p-5 lg:flex`}>
           <a href="/" className="mb-10 flex items-center gap-3 no-underline">
-            <div className="relative grid h-12 w-12 place-items-center rounded-2xl border border-cyan-200/30 bg-gradient-to-br from-cyan-400 via-blue-600 to-indigo-800 shadow-xl shadow-blue-900/40">
-              <span className="text-2xl font-black tracking-tighter text-white">W</span>
-              <span className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full border border-cyan-200/60 bg-slate-950 text-[9px] font-black text-cyan-200">360</span>
+            <div className="ww-brand-icon">
+              <img src="/weatherwise360-logo.svg" alt="WeatherWise 360 logo"/>
             </div>
             <div>
               <div className="text-lg font-bold tracking-tight text-white">WeatherWise <span className="text-blue-400">360</span></div>
@@ -338,7 +361,7 @@ export default function Home() {
             <div className="flex items-center gap-3">
               <button onClick={() => setMobileMenu(!mobileMenu)} className="rounded-xl border border-white/10 p-2 text-slate-300 lg:hidden" aria-label="Toggle menu"><Menu size={20}/></button>
               <div>
-                <div className="text-sm text-slate-400">{todayLabel || "Local weather"}</div>
+                <div className="ww-date-label">{todayLabel || "Detecting your local date…"}</div>
                 <h1 className="mt-1 text-2xl font-bold tracking-tight text-white sm:text-3xl">{authUser ? `Welcome back, ${authUser.name || "there"}` : "Welcome to WeatherWise 360"}</h1>
               </div>
             </div>
@@ -435,7 +458,7 @@ export default function Home() {
             <div className="ww-hero-globe" aria-hidden="true"></div>
             <div className="ww-hero-content">
               <div className="ww-hero-eyebrow"><span className="ww-live-dot"></span> GLOBAL WEATHER INTELLIGENCE</div>
-              <div className="ww-hero-logo"><span className="ww-logo-mark">W<span>360</span></span><span>WEATHERWISE <b>360</b></span></div>
+              <div className="ww-hero-logo"><img className="ww-hero-logo-image" src="/weatherwise360-logo.svg" alt="WeatherWise 360"/><span>WEATHERWISE <b>360</b></span></div>
               <h2>Welcome{authUser?.name ? `, ${authUser.name}` : " to Your World"}.</h2>
               <h3>Explore the world. Understand the weather.</h3>
               <p>Your planet, live weather, forecasts and atmospheric insights — beautifully connected in one place.</p>
@@ -443,7 +466,7 @@ export default function Home() {
                 <a href="/globe">Explore 3D Earth <span>↗</span></a>
                 <a href="/forecast">View Forecast <span>↗</span></a>
               </div>
-              <div className="ww-hero-credit"><span>✦ DESIGNED & CREATED BY</span><strong>SARDAR MوبEEN</strong><i>WEATHERWISE 360</i></div>
+              <div className="ww-hero-credit"><span>✦ DESIGNED & CREATED BY</span><strong>SARDAR Mobeen</strong><i>WEATHERWISE 360</i></div>
             </div>
             <div className="ww-hero-side-note"><span>01 / 360</span><span>ONE PLANET · ONE DASHBOARD</span></div>
           </section>
@@ -472,7 +495,7 @@ export default function Home() {
           <form onSubmit={searchCity} className="mb-6 flex gap-2">
             <div className="relative flex-1">
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" size={19}/>
-              <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search any city in the world..." className="search-box w-full rounded-xl py-3.5 pl-12 pr-4 text-sm" />
+              <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search any city or country worldwide..." className="search-box w-full rounded-xl py-3.5 pl-12 pr-4 text-sm" />
             </div>
             <button className="primary-btn flex items-center gap-2" type="submit"><Search size={17}/><span className="hidden sm:inline">Search</span></button>
             <button type="button" onClick={useMyLocation} className="rounded-xl border border-white/10 bg-white/[.05] px-3 text-slate-200 hover:bg-white/10" title="Use my location"><Navigation size={18}/></button>

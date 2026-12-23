@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs>
+ <linearGradient id="ocean" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#36d7ff"/><stop offset=".48" stop-color="#1264d9"/><stop offset="1" stop-color="#071b50"/></linearGradient>
+ <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff0a6"/><stop offset=".45" stop-color="#ffbd42"/><stop offset="1" stop-color="#d87913"/></linearGradient>
+ <radialGradient id="shine"><stop stop-color="#4caeff" stop-opacity=".65"/><stop offset="1" stop-color="#07152f" stop-opacity="0"/></radialGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="8"/></filter>
+</defs>
+<circle cx="256" cy="256" r="225" fill="#168bff" opacity=".18" filter="url(#glow)"/>
+<circle cx="256" cy="256" r="190" fill="url(#ocean)" stroke="#8beaff" stroke-width="8"/>
+<circle cx="256" cy="256" r="177" fill="url(#shine)"/>
+<path d="M145 122l37-19 30 12 12 29-25 19-5 32-35 8-21-29-26-5 5-30zm139-22 34 8 18 30-21 22-29-9-19-28zm-14 116 38-17 41 16 8 32-29 24-4 42-29 23-32-24-14-47 18-26zm-122 43 35 9 13 32-17 29-34-11-17-31zm159 97 30-21 34 15-4 32-37 21-24-18z" fill="#b6e8ff" opacity=".8"/>
+<path d="M90 284C110 70 365 7 449 178" fill="none" stroke="url(#gold)" stroke-width="15" stroke-linecap="round"/>
+<path d="M61 330C125 475 351 497 451 322" fill="none" stroke="url(#gold)" stroke-width="18" stroke-linecap="round"/>
+<circle cx="345" cy="158" r="48" fill="#ffd45e" opacity=".25" filter="url(#glow)"/>
+<circle cx="345" cy="158" r="35" fill="url(#gold)"/>
+<path d="M155 294c-28-4-46-23-46-48 0-25 20-45 46-45 8-31 36-53 69-53 36 0 66 26 71 60 27 0 49 21 49 47 0 27-22 48-49 48H155z" fill="#f4fbff" stroke="#8ddfff" stroke-width="7"/>
+<path d="M171 275c23 12 51 12 76 0" fill="none" stroke="#8acfff" stroke-width="7" stroke-linecap="round"/>
+<path d="M256 32v-17M480 256h17M32 256H15" stroke="#ffe29a" stroke-width="8" stroke-linecap="round"/>
+</svg>
