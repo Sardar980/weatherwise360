@@ -1,8 +1,27 @@
-Adhan Audio Attribution & License
-=================================
-File: public/audio/adhan.mp3
-Original file: File:Beautiful adhan.ogg (MP3 transcode)
-Source: https://commons.wikimedia.org/wiki/File:Beautiful_adhan.ogg
-Author: Adam-synagda (Own work, 29 April 2022)
-License: Creative Commons CC0 1.0 Universal Public Domain Dedication
-License URL: https://creativecommons.org/publicdomain/zero/1.0/
+Adhan & Islamic Audio Attribution & Licensing
+=============================================
+
+1. public/audio/adhan.mp3
+   Original: File:Beautiful adhan.ogg (MP3 transcode)
+   Source: https://commons.wikimedia.org/wiki/File:Beautiful_adhan.ogg
+   Author: Adam-synagda (Own work, 29 April 2022)
+   License: Creative Commons CC0 1.0 Universal Public Domain Dedication
+   License URL: https://creativecommons.org/publicdomain/zero/1.0/
+
+2. public/audio/adhan-qatami.mp3
+   Original: Nasser_al_Qatami_Adhan.mp3
+   Source: https://archive.org/details/adhan.notifications
+   License: Public Domain Mark 1.0
+   License URL: http://creativecommons.org/publicdomain/mark/1.0/
+
+3. public/audio/adhan-fajr-alafasy.mp3
+   Original: Mishary_Rashid_al_Afasy_Fajr_Adhan.mp3
+   Source: https://archive.org/details/adhan.notifications
+   License: Public Domain Mark 1.0
+   License URL: http://creativecommons.org/publicdomain/mark/1.0/
+
+4. public/audio/dua-after-adhan.mp3
+   Original: Dua_after_Adhan.mp3
+   Source: https://archive.org/details/adhan.notifications
+   License: Public Domain Mark 1.0
+   License URL: http://creativecommons.org/publicdomain/mark/1.0/

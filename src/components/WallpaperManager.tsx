@@ -90,18 +90,32 @@ export default function WallpaperManager() {
   const [weatherPool, setWeatherPool] = useState<string[]>(scenes.map(s => s.id));
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        setSettings({
-          ...initial,
-          ...parsed,
-          auto: parsed.auto !== false && !parsed.custom
-        });
+    const hydrate = () => {
+      try {
+        const saved = localStorage.getItem(KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          setSettings({
+            ...initial,
+            ...parsed,
+            auto: parsed.auto !== false && !parsed.custom
+          });
+        }
+      } catch {}
+      setReady(true);
+    };
+    const raf = window.requestAnimationFrame(hydrate);
+    const onExternalSync = (event: Event) => {
+      const detail = (event as CustomEvent<Settings>).detail;
+      if (detail) {
+        setSettings(detail);
       }
-    } catch {}
-    setReady(true);
+    };
+    window.addEventListener("ww360-wallpaper-sync", onExternalSync);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.removeEventListener("ww360-wallpaper-sync", onExternalSync);
+    };
   }, []);
 
   useEffect(() => {

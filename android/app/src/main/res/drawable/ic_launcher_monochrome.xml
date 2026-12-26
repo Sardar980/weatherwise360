@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Globe ring -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,28 A26,26 0 1,1 53.99,28 Z"
+        android:strokeWidth="3.5"
+        android:strokeColor="#FFFFFF" />
+    <!-- Solar disc -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M67,38 m-6,0 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0" />
+    <!-- Precision atmospheric cloud -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M37,69 C31,69 27,65 27,59.5 C27,54.5 30.8,50.3 35.8,49.8 C37.8,43.5 43.8,39 50.8,39 C58.5,39 65,44.6 66.2,52 C70.8,52.6 74.5,56.4 74.5,61 C74.5,65.6 70.7,69 65.8,69 Z" />
+</vector>

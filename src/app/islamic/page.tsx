@@ -1,94 +1,1375 @@
 "use client";
 
-import { BookOpen, Heart, MoonStar } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import {
+  BookOpen,
+  Compass,
+  Heart,
+  LoaderCircle,
+  MapPin,
+  MoonStar,
+  Navigation,
+  Pause,
+  Play,
+  RotateCcw,
+  Search,
+  Sparkles,
+  Volume2,
+  VolumeX,
+  ExternalLink,
+  CheckCircle2,
+  Info,
+  SkipBack,
+  SkipForward,
+  CalendarDays,
+} from "lucide-react";
 import AppShell from "@/components/AppShell";
+import PrayerTimesWidget from "@/components/PrayerTimesWidget";
+import {
+  ActiveLocation,
+  FALLBACK_LOCATION,
+  LOCATION_CHANGE_EVENT,
+  buildActiveLocation,
+  distanceKm,
+  getInitialPageLocation,
+  reverseGeocodeCoordinates,
+  saveActiveLocation,
+} from "@/lib/location";
+import {
+  ADHAN_LIBRARY,
+  AUTHENTIC_DUAS,
+  QURAN_RECITERS,
+  TASBEEH_PRESETS,
+  computeQibla,
+} from "@/lib/islamic";
+import { getDatePartsInTimezone, normalizePrayerTime } from "@/lib/prayer";
 
-const duas = [
-  {
-    title: "دعا برائے بھلائی",
-    arabic: "رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ",
-    meaning: "اے ہمارے رب! ہمیں دنیا اور آخرت میں بھلائی عطا فرما اور آگ کے عذاب سے بچا۔",
-    source: "سورۃ البقرۃ 2:201",
-  },
-  {
-    title: "دعا برائے علم",
-    arabic: "رَبِّ زِدْنِي عِلْمًا",
-    meaning: "اے میرے رب! میرے علم میں اضافہ فرما۔",
-    source: "سورۃ طٰہٰ 20:114",
-  },
-  {
-    title: "دعا برائے آسانی",
-    arabic: "رَبَّنَا لَا تُزِغْ قُلُوبَنَا بَعْدَ إِذْ هَدَيْتَنَا",
-    meaning: "اے ہمارے رب! ہدایت دینے کے بعد ہمارے دلوں کو ٹیڑھا نہ کرنا۔",
-    source: "سورۃ آل عمران 3:8",
-  },
-];
+type IslamicTab = "quran" | "adhan" | "qibla" | "tasbeeh" | "duas" | "mosques";
 
-export default function IslamicPage() {
+type SurahSummary = {
+  number: number;
+  name: string;
+  englishName: string;
+  englishNameTranslation: string;
+  numberOfAyahs: number;
+  revelationType: string;
+};
+
+type AyahView = {
+  number: number;
+  numberInSurah: number;
+  surahName?: string;
+  arabic: string;
+  english: string;
+  urdu: string;
+  audio: string;
+};
+
+type MosqueResult = {
+  id: number;
+  name: string;
+  lat: number;
+  lon: number;
+  distanceKm: number;
+  address: string;
+};
+
+const TASBEEH_STORAGE_KEY = "ww360-tasbeeh-v1";
+const QURAN_BOOKMARK_KEY = "ww360-quran-bookmark-v1";
+
+type DeviceOrientationWithWebkit = DeviceOrientationEvent & {
+  webkitCompassHeading?: number;
+};
+
+type DeviceOrientationConstructor = typeof DeviceOrientationEvent & {
+  requestPermission?: () => Promise<"granted" | "denied">;
+};
+
+export default function IslamicCenterPage() {
+  const [tab, setTab] = useState<IslamicTab>("quran");
+  const [location, setLocation] = useState<ActiveLocation>(FALLBACK_LOCATION);
+  const [gpsLoading, setGpsLoading] = useState(false);
+  const [gpsError, setGpsError] = useState("");
+
+  // Quran Reader state (114 Surahs & 30 Juz)
+  const [quranMode, setQuranMode] = useState<"surah" | "juz">("surah");
+  const [surahs, setSurahs] = useState<SurahSummary[]>([]);
+  const [surahSearch, setSurahSearch] = useState("");
+  const [selectedSurah, setSelectedSurah] = useState(1);
+  const [selectedJuz, setSelectedJuz] = useState(1);
+  const [reciter, setReciter] = useState(QURAN_RECITERS[0].id);
+  const [showEnglish, setShowEnglish] = useState(true);
+  const [showUrdu, setShowUrdu] = useState(true);
+  const [ayahs, setAyahs] = useState<AyahView[]>([]);
+  const [quranLoading, setQuranLoading] = useState(true);
+  const [quranError, setQuranError] = useState("");
+  const [playingAyahIdx, setPlayingAyahIdx] = useState<number | null>(null);
+  const [quranMuted, setQuranMuted] = useState(false);
+  const [quranVolume, setQuranVolume] = useState(0.85);
+  const quranAudioRef = useRef<HTMLAudioElement | null>(null);
+
+  // Adhan Library state
+  const [selectedAdhanId, setSelectedAdhanId] = useState(ADHAN_LIBRARY[0].id);
+  const [adhanPlaying, setAdhanPlaying] = useState(false);
+  const [adhanVolume, setAdhanVolume] = useState(0.85);
+  const [adhanMuted, setAdhanMuted] = useState(false);
+  const [adhanNotice, setAdhanNotice] = useState("");
+  const adhanAudioRef = useRef<HTMLAudioElement | null>(null);
+
+  // Qibla Compass state
+  const [deviceHeading, setDeviceHeading] = useState<number | null>(null);
+  const [compassStatus, setCompassStatus] = useState(
+    "On mobile phones, tap Enable Live Compass to rotate with your device's magnetometer."
+  );
+  const [compassActive, setCompassActive] = useState(false);
+
+  // Digital Tasbeeh state
+  const [presetId, setPresetId] = useState(TASBEEH_PRESETS[0].id);
+  const [tasbeehCount, setTasbeehCount] = useState(0);
+  const [tasbeehTarget, setTasbeehTarget] = useState(33);
+  const [tasbeehLifetime, setTasbeehLifetime] = useState(0);
+
+  // Duas filter & Ramadan Sehri/Iftar
+  const [duaCategory, setDuaCategory] = useState<string>("all");
+  const [ramadanTimings, setRamadanTimings] = useState<{
+    fajr: string;
+    maghrib: string;
+    hijriText: string;
+    isRamadan: boolean;
+  } | null>(null);
+
+  // Nearby Mosques Finder (Overpass API)
+  const [mosqueRadiusKm, setMosqueRadiusKm] = useState(5);
+  const [mosques, setMosques] = useState<MosqueResult[]>([]);
+  const [mosquesLoading, setMosquesLoading] = useState(false);
+  const [mosquesError, setMosquesError] = useState("");
+  const [mosquesQueried, setMosquesQueried] = useState(false);
+
+  // Hydrate location, Tasbeeh state, and Quran bookmark
+  useEffect(() => {
+    const raf = window.requestAnimationFrame(() => {
+      setLocation(getInitialPageLocation());
+      try {
+        const savedTasbeeh = JSON.parse(localStorage.getItem(TASBEEH_STORAGE_KEY) || "{}");
+        if (typeof savedTasbeeh.count === "number") setTasbeehCount(savedTasbeeh.count);
+        if (typeof savedTasbeeh.target === "number") setTasbeehTarget(savedTasbeeh.target);
+        if (typeof savedTasbeeh.lifetime === "number") setTasbeehLifetime(savedTasbeeh.lifetime);
+        if (typeof savedTasbeeh.presetId === "string") setPresetId(savedTasbeeh.presetId);
+
+        const savedBookmark = JSON.parse(localStorage.getItem(QURAN_BOOKMARK_KEY) || "{}");
+        if (typeof savedBookmark.surah === "number" && savedBookmark.surah >= 1 && savedBookmark.surah <= 114) {
+          setSelectedSurah(savedBookmark.surah);
+        }
+      } catch {
+        // Ignore storage errors
+      }
+    });
+
+    const onLocChange = (event: Event) => {
+      const detail = (event as CustomEvent<ActiveLocation>).detail;
+      if (detail) setLocation(detail);
+    };
+    window.addEventListener(LOCATION_CHANGE_EVENT, onLocChange);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.removeEventListener(LOCATION_CHANGE_EVENT, onLocChange);
+    };
+  }, []);
+
+  // Load full list of 114 Surahs once from AlQuran.cloud
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("https://api.alquran.cloud/v1/surah", { signal: controller.signal })
+      .then((r) => {
+        if (!r.ok) throw new Error("Failed to load Surah index");
+        return r.json();
+      })
+      .then((json) => {
+        if (json.code === 200 && Array.isArray(json.data)) {
+          setSurahs(json.data as SurahSummary[]);
+        }
+      })
+      .catch(() => {
+        // Handled when loading individual surah
+      });
+    return () => controller.abort();
+  }, []);
+
+  // Load selected Surah (with Arabic + Sahih English + Jalandhry Urdu + Reciter Audio) OR Juz
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+
+    async function loadQuranContent() {
+      setQuranLoading(true);
+      setQuranError("");
+      setPlayingAyahIdx(null);
+      if (quranAudioRef.current) {
+        quranAudioRef.current.pause();
+      }
+
+      try {
+        if (quranMode === "surah") {
+          const url = `https://api.alquran.cloud/v1/surah/${selectedSurah}/editions/quran-uthmani,en.sahih,ur.jalandhry,${encodeURIComponent(
+            reciter
+          )}`;
+          const res = await fetch(url, { signal: controller.signal });
+          if (!res.ok) throw new Error("Quran API is temporarily unavailable.");
+          const json = await res.json();
+          if (!active) return;
+          if (json.code !== 200 || !Array.isArray(json.data) || json.data.length < 4) {
+            throw new Error("Could not load Surah editions.");
+          }
+
+          const arabicList = json.data[0].ayahs as Array<{ number: number; numberInSurah: number; text: string }>;
+          const enList = json.data[1].ayahs as Array<{ text: string }>;
+          const urList = json.data[2].ayahs as Array<{ text: string }>;
+          const audioList = json.data[3].ayahs as Array<{ audio?: string }>;
+
+          const merged: AyahView[] = arabicList.map((a, idx) => ({
+            number: a.number,
+            numberInSurah: a.numberInSurah,
+            arabic: a.text,
+            english: enList[idx]?.text || "",
+            urdu: urList[idx]?.text || "",
+            audio: audioList[idx]?.audio || "",
+          }));
+
+          setAyahs(merged);
+          try {
+            localStorage.setItem(QURAN_BOOKMARK_KEY, JSON.stringify({ surah: selectedSurah }));
+          } catch {
+            // Ignore
+          }
+        } else {
+          const [arRes, enRes, urRes] = await Promise.all([
+            fetch(`https://api.alquran.cloud/v1/juz/${selectedJuz}/quran-uthmani`, {
+              signal: controller.signal,
+            }),
+            fetch(`https://api.alquran.cloud/v1/juz/${selectedJuz}/en.sahih`, {
+              signal: controller.signal,
+            }),
+            fetch(`https://api.alquran.cloud/v1/juz/${selectedJuz}/ur.jalandhry`, {
+              signal: controller.signal,
+            }),
+          ]);
+          if (!arRes.ok) throw new Error("Could not load Juz text.");
+          const [arJson, enJson, urJson] = await Promise.all([
+            arRes.json(),
+            enRes.ok ? enRes.json() : Promise.resolve(null),
+            urRes.ok ? urRes.json() : Promise.resolve(null),
+          ]);
+          if (!active) return;
+
+          const arAyahs = (arJson?.data?.ayahs || []) as Array<{
+            number: number;
+            numberInSurah: number;
+            text: string;
+            surah?: { englishName?: string };
+          }>;
+          const enAyahs = (enJson?.data?.ayahs || []) as Array<{ text: string }>;
+          const urAyahs = (urJson?.data?.ayahs || []) as Array<{ text: string }>;
+
+          setAyahs(
+            arAyahs.map((a, idx) => ({
+              number: a.number,
+              numberInSurah: a.numberInSurah,
+              surahName: a.surah?.englishName,
+              arabic: a.text,
+              english: enAyahs[idx]?.text || "",
+              urdu: urAyahs[idx]?.text || "",
+              audio: `https://cdn.islamic.network/quran/audio/128/${reciter}/${a.number}.mp3`,
+            }))
+          );
+        }
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        if (active) {
+          setQuranError(err instanceof Error ? err.message : "Could not load Quran content.");
+        }
+      } finally {
+        if (active) setQuranLoading(false);
+      }
+    }
+
+    void loadQuranContent();
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [quranMode, selectedSurah, selectedJuz, reciter]);
+
+  // Load Hijri & Ramadan Sehri/Iftar timings for current active location
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+    async function loadRamadanInfo() {
+      try {
+        const parts = getDatePartsInTimezone(new Date(), location.timezone);
+        const res = await fetch(
+          `https://api.aladhan.com/v1/timings/${parts.aladhanDate}?latitude=${location.latitude}&longitude=${location.longitude}&method=1`,
+          { signal: controller.signal }
+        );
+        if (!res.ok) return;
+        const json = await res.json();
+        if (!active || json.code !== 200) return;
+        const h = json.data?.date?.hijri;
+        const t = json.data?.timings;
+        setRamadanTimings({
+          fajr: normalizePrayerTime(t?.Fajr),
+          maghrib: normalizePrayerTime(t?.Maghrib),
+          hijriText: h ? `${h.day} ${h.month?.en} ${h.year} AH` : "",
+          isRamadan: Number(h?.month?.number) === 9,
+        });
+      } catch {
+        // Optional enrichment
+      }
+    }
+    void loadRamadanInfo();
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [location.latitude, location.longitude, location.timezone]);
+
+  // Sync Quran audio volume/mute
+  useEffect(() => {
+    const audio = quranAudioRef.current;
+    if (!audio) return;
+    audio.volume = quranMuted ? 0 : quranVolume;
+    audio.muted = quranMuted;
+  }, [quranMuted, quranVolume]);
+
+  // Sync Adhan audio volume/mute
+  useEffect(() => {
+    const audio = adhanAudioRef.current;
+    if (!audio) return;
+    audio.volume = adhanMuted ? 0 : adhanVolume;
+    audio.muted = adhanMuted;
+  }, [adhanMuted, adhanVolume]);
+
+  const playAyahAtIndex = useCallback(
+    async (index: number) => {
+      const target = ayahs[index];
+      const audio = quranAudioRef.current;
+      if (!target?.audio || !audio) return;
+      setPlayingAyahIdx(index);
+      audio.src = target.audio;
+      audio.volume = quranMuted ? 0 : quranVolume;
+      audio.muted = quranMuted;
+      try {
+        await audio.play();
+      } catch {
+        setPlayingAyahIdx(null);
+      }
+    },
+    [ayahs, quranMuted, quranVolume]
+  );
+
+  const toggleQuranPlay = () => {
+    const audio = quranAudioRef.current;
+    if (!audio) return;
+    if (playingAyahIdx !== null && !audio.paused) {
+      audio.pause();
+      setPlayingAyahIdx(null);
+    } else {
+      void playAyahAtIndex(playingAyahIdx ?? 0);
+    }
+  };
+
+  // DeviceOrientation listener for mobile Qibla compass
+  useEffect(() => {
+    if (!compassActive) return;
+    const handleOrientation = (event: Event) => {
+      const e = event as DeviceOrientationWithWebkit;
+      if (typeof e.webkitCompassHeading === "number" && Number.isFinite(e.webkitCompassHeading)) {
+        setDeviceHeading(e.webkitCompassHeading);
+        setCompassStatus("Live mobile compass sensor active.");
+      } else if (typeof e.alpha === "number" && Number.isFinite(e.alpha)) {
+        setDeviceHeading((360 - e.alpha) % 360);
+        setCompassStatus("Live mobile compass sensor active.");
+      }
+    };
+    window.addEventListener("deviceorientationabsolute", handleOrientation, true);
+    window.addEventListener("deviceorientation", handleOrientation, true);
+    return () => {
+      window.removeEventListener("deviceorientationabsolute", handleOrientation, true);
+      window.removeEventListener("deviceorientation", handleOrientation, true);
+    };
+  }, [compassActive]);
+
+  const enableCompassSensor = async () => {
+    if (typeof window === "undefined" || !("DeviceOrientationEvent" in window)) {
+      setCompassStatus("Compass hardware sensor is not available on this device. Use the exact degree bearing below.");
+      return;
+    }
+    const ctor = window.DeviceOrientationEvent as DeviceOrientationConstructor;
+    if (typeof ctor.requestPermission === "function") {
+      try {
+        const permission = await ctor.requestPermission();
+        if (permission !== "granted") {
+          setCompassStatus("Compass sensor permission was denied.");
+          return;
+        }
+      } catch {
+        setCompassStatus("Could not request compass permission.");
+        return;
+      }
+    }
+    setCompassActive(true);
+    setCompassStatus("Listening for compass heading... Move your phone in a figure-8 to calibrate.");
+  };
+
+  const handleUseMyLocation = () => {
+    if (!navigator.geolocation) {
+      setGpsError("Geolocation is not supported by this browser.");
+      return;
+    }
+    setGpsLoading(true);
+    setGpsError("");
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          const place = await reverseGeocodeCoordinates(pos.coords.latitude, pos.coords.longitude);
+          const next = buildActiveLocation({
+            city: place.city,
+            region: place.region,
+            country: place.country,
+            latitude: pos.coords.latitude,
+            longitude: pos.coords.longitude,
+            timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || location.timezone,
+            source: "gps",
+          });
+          setLocation(next);
+          saveActiveLocation(next);
+        } catch (err) {
+          setGpsError(err instanceof Error ? err.message : "Could not detect your city name.");
+        } finally {
+          setGpsLoading(false);
+        }
+      },
+      () => {
+        setGpsLoading(false);
+        setGpsError("Location permission denied or GPS unavailable.");
+      },
+      { enableHighAccuracy: true, timeout: 15000 }
+    );
+  };
+
+  // Tasbeeh tap & persistence
+  const persistTasbeeh = (nextCount: number, nextTarget: number, nextLifetime: number, nextPreset: string) => {
+    try {
+      localStorage.setItem(
+        TASBEEH_STORAGE_KEY,
+        JSON.stringify({
+          count: nextCount,
+          target: nextTarget,
+          lifetime: nextLifetime,
+          presetId: nextPreset,
+        })
+      );
+    } catch {
+      // Ignore
+    }
+  };
+
+  const handleTasbeehTap = () => {
+    if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+      navigator.vibrate(15);
+    }
+    const nextCount = tasbeehCount + 1;
+    const nextLifetime = tasbeehLifetime + 1;
+    setTasbeehCount(nextCount);
+    setTasbeehLifetime(nextLifetime);
+    persistTasbeeh(nextCount, tasbeehTarget, nextLifetime, presetId);
+  };
+
+  // Nearby Mosque Finder using real OpenStreetMap Overpass API
+  const searchNearbyMosques = useCallback(async () => {
+    setMosquesLoading(true);
+    setMosquesError("");
+    setMosquesQueried(true);
+    try {
+      const radiusMeters = mosqueRadiusKm * 1000;
+      const overpassQuery = `[out:json][timeout:18];(node["amenity"="place_of_worship"]["religion"="muslim"](around:${radiusMeters},${location.latitude},${location.longitude});way["amenity"="place_of_worship"]["religion"="muslim"](around:${radiusMeters},${location.latitude},${location.longitude}););out center 25;`;
+      const response = await fetch("https://overpass-api.de/api/interpreter", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: `data=${encodeURIComponent(overpassQuery)}`,
+      });
+      if (!response.ok) throw new Error("OpenStreetMap mosque search is busy. Please retry in a moment.");
+      const json = await response.json();
+      const elements = (json.elements || []) as Array<{
+        id: number;
+        lat?: number;
+        lon?: number;
+        center?: { lat: number; lon: number };
+        tags?: Record<string, string>;
+      }>;
+
+      const list: MosqueResult[] = elements
+        .map((el) => {
+          const lat = el.lat ?? el.center?.lat;
+          const lon = el.lon ?? el.center?.lon;
+          if (typeof lat !== "number" || typeof lon !== "number") return null;
+          const tags = el.tags || {};
+          const name = tags.name || tags["name:en"] || tags["name:ur"] || "Local Mosque / Masjid";
+          const address = [tags["addr:street"], tags["addr:suburb"], tags["addr:city"]]
+            .filter(Boolean)
+            .join(", ");
+          return {
+            id: el.id,
+            name,
+            lat,
+            lon,
+            distanceKm: Number(distanceKm(location.latitude, location.longitude, lat, lon).toFixed(2)),
+            address: address || `${lat.toFixed(4)}°, ${lon.toFixed(4)}°`,
+          };
+        })
+        .filter((item): item is MosqueResult => item !== null)
+        .sort((a, b) => a.distanceKm - b.distanceKm)
+        .slice(0, 20);
+
+      setMosques(list);
+    } catch (err) {
+      setMosquesError(
+        err instanceof Error ? err.message : "Unable to search nearby mosques right now."
+      );
+    } finally {
+      setMosquesLoading(false);
+    }
+  }, [location.latitude, location.longitude, mosqueRadiusKm]);
+
+  const qibla = useMemo(
+    () => computeQibla(location.latitude, location.longitude),
+    [location.latitude, location.longitude]
+  );
+
+  const filteredSurahs = useMemo(() => {
+    const q = surahSearch.trim().toLowerCase();
+    if (!q) return surahs;
+    return surahs.filter(
+      (s) =>
+        s.englishName.toLowerCase().includes(q) ||
+        s.englishNameTranslation.toLowerCase().includes(q) ||
+        s.name.includes(q) ||
+        String(s.number) === q
+    );
+  }, [surahs, surahSearch]);
+
+  const currentSurahMeta = surahs.find((s) => s.number === selectedSurah);
+  const activeAdhanTrack = ADHAN_LIBRARY.find((t) => t.id === selectedAdhanId) || ADHAN_LIBRARY[0];
+  const activeTasbeeh = TASBEEH_PRESETS.find((p) => p.id === presetId) || TASBEEH_PRESETS[0];
+  const tasbeehPct = Math.min(100, Math.round(((tasbeehCount % tasbeehTarget) / tasbeehTarget) * 100));
+  const needleRotation = deviceHeading !== null ? (qibla.bearing - deviceHeading + 360) % 360 : qibla.bearing;
+
+  const filteredDuas =
+    duaCategory === "all"
+      ? AUTHENTIC_DUAS
+      : AUTHENTIC_DUAS.filter((d) => d.category === duaCategory);
+
   return (
     <AppShell
-      eyebrow="WEATHERWISE 360 · DAILY REFLECTION"
-      title="اسلامی ڈیلی کارنر"
-      subtitle="قرآنی یاد دہانیاں، دعائیں اور روزمرہ کی اچھی باتیں۔ ہر اقتباس کے ساتھ حوالہ دیا گیا ہے۔"
+      eyebrow="ISLAMIC CENTER · QURAN · QIBLA · ADHAN · TASBEEH"
+      title="WeatherWise Islamic Center"
+      subtitle={`Complete Quran (114 Surahs & 30 Juz), verified recitations, Adhan library, GPS Qibla compass, Tasbeeh, Duas & Nearby Mosques for ${location.fullLabel}.`}
+      headerRight={
+        <button
+          type="button"
+          onClick={handleUseMyLocation}
+          disabled={gpsLoading}
+          className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-amber-300/35 bg-amber-500/15 px-3 text-xs font-semibold text-amber-100 hover:bg-amber-500/25 disabled:opacity-60"
+        >
+          {gpsLoading ? <LoaderCircle size={14} className="animate-spin" /> : <Navigation size={14} />}
+          <span>Use GPS</span>
+        </button>
+      }
     >
-      <div className="mb-6 rounded-3xl border border-amber-300/20 bg-gradient-to-br from-amber-950/70 via-slate-900 to-slate-950 p-6 md:p-8">
-        <div className="flex items-center gap-3 text-amber-200">
-          <MoonStar size={24} />
-          <span className="text-xs tracking-[.22em] font-bold">QURANIC REFLECTION &amp; DUAS</span>
+      {/* Hidden audio players for Quran & Adhan Library */}
+      <audio
+        ref={quranAudioRef}
+        onEnded={() => {
+          if (playingAyahIdx !== null && playingAyahIdx + 1 < ayahs.length) {
+            void playAyahAtIndex(playingAyahIdx + 1);
+          } else {
+            setPlayingAyahIdx(null);
+          }
+        }}
+        onPause={() => {
+          if (quranAudioRef.current?.ended) return;
+        }}
+      />
+
+      <audio
+        ref={adhanAudioRef}
+        src={activeAdhanTrack.src}
+        preload="metadata"
+        onEnded={() => setAdhanPlaying(false)}
+        onPause={() => setAdhanPlaying(false)}
+        onPlay={() => setAdhanPlaying(true)}
+      />
+
+      {gpsError && (
+        <div className="mb-4 rounded-xl border border-amber-400/30 bg-amber-500/10 p-3 text-xs text-amber-100">
+          {gpsError}
         </div>
-        <p dir="rtl" lang="ur" className="text-slate-200 mt-3 leading-8 text-right">
-          قرآنی یاد دہانیاں، دعائیں اور روزمرہ کی اچھی باتیں۔ ہر اقتباس کے ساتھ حوالہ دیا گیا ہے۔
-        </p>
+      )}
+
+      {/* Islamic Center Tab Navigation */}
+      <div className="mb-6 flex flex-wrap gap-2" role="tablist" aria-label="Islamic Center sections">
+        {(
+          [
+            ["quran", "Quran (114 Surahs & 30 Juz)", BookOpen],
+            ["adhan", "Adhan Library & Prayer", MoonStar],
+            ["qibla", "Qibla Compass", Compass],
+            ["tasbeeh", "Digital Tasbeeh", Sparkles],
+            ["duas", "Duas, Azkar & Ramadan", Heart],
+            ["mosques", "Nearby Mosques", MapPin],
+          ] as const
+        ).map(([key, label, Icon]) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={tab === key}
+            onClick={() => setTab(key)}
+            className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition ${
+              tab === key
+                ? "border-amber-300/60 bg-amber-400/20 text-white"
+                : "border-white/10 bg-white/[.04] text-slate-300 hover:bg-white/10"
+            }`}
+          >
+            <Icon size={15} />
+            <span>{label}</span>
+          </button>
+        ))}
       </div>
 
-      <section className="grid md:grid-cols-2 gap-5">
-        <article className="ww-glass-card border-amber-300/20 p-6">
-          <div className="flex items-center gap-2 text-amber-200 font-semibold">
-            <BookOpen size={18} /> آج کی قرآنی یاد دہانی
-          </div>
-          <p dir="rtl" className="text-2xl leading-[2.2] text-right mt-6 text-white">
-            فَإِنَّ مَعَ الْعُسْرِ يُسْرًا ۝ إِنَّ مَعَ الْعُسْرِ يُسْرًا
-          </p>
-          <p dir="rtl" lang="ur" className="text-slate-200 text-right leading-8 mt-4">
-            پس بے شک ہر مشکل کے ساتھ آسانی ہے۔ بے شک ہر مشکل کے ساتھ آسانی ہے۔
-          </p>
-          <small className="text-amber-200/80 block mt-4">سورۃ الشرح، آیات 5–6</small>
-        </article>
-        <article className="ww-glass-card p-6">
-          <div className="flex items-center gap-2 text-rose-200 font-semibold">
-            <Heart size={18} /> آج کی یاد دہانی
-          </div>
-          <p dir="rtl" lang="ur" className="text-xl leading-9 text-right mt-6 text-white">
-            اللہ کی رحمت سے مایوس نہ ہوں، دعا اور کوشش جاری رکھیں۔
-          </p>
-          <p className="text-sm text-slate-400 mt-4">
-            یہ عمومی نصیحت ہے، قرآن یا حدیث کا لفظی اقتباس نہیں۔
-          </p>
-        </article>
-      </section>
+      {/* ================= TAB 1: QURAN READER (114 SURAHS & 30 JUZ) ================= */}
+      {tab === "quran" && (
+        <div className="grid gap-5 lg:grid-cols-[310px_1fr]">
+          {/* Left Surah / Juz Selector */}
+          <aside className="ww-glass-card flex flex-col p-4 lg:max-h-[780px]">
+            <div className="mb-3 grid grid-cols-2 gap-1.5 rounded-xl bg-white/[.04] p-1">
+              <button
+                type="button"
+                onClick={() => setQuranMode("surah")}
+                className={`rounded-lg py-2 text-xs font-bold transition ${
+                  quranMode === "surah" ? "bg-amber-500/25 text-amber-100" : "text-slate-400"
+                }`}
+              >
+                114 Surahs
+              </button>
+              <button
+                type="button"
+                onClick={() => setQuranMode("juz")}
+                className={`rounded-lg py-2 text-xs font-bold transition ${
+                  quranMode === "juz" ? "bg-amber-500/25 text-amber-100" : "text-slate-400"
+                }`}
+              >
+                30 Juz
+              </button>
+            </div>
 
-      <h2 className="text-2xl font-bold mt-9 mb-4 text-white" dir="rtl" lang="ur">
-        روزمرہ کی دعائیں
-      </h2>
-      <section className="grid md:grid-cols-2 gap-4">
-        {duas.map((dua) => (
-          <article key={dua.source} className="ww-glass-card p-6">
-            <h3 className="font-bold text-amber-200" dir="rtl" lang="ur">
-              {dua.title}
-            </h3>
-            <p dir="rtl" className="text-xl leading-[2.2] text-right mt-4 text-white">
-              {dua.arabic}
-            </p>
-            <p dir="rtl" lang="ur" className="text-slate-300 leading-8 text-right mt-3">
-              {dua.meaning}
-            </p>
-            <small className="text-slate-500 block mt-3">{dua.source}</small>
-          </article>
-        ))}
-      </section>
-      <p className="text-xs text-slate-500 mt-8 leading-6" dir="rtl" lang="ur">
-        قرآنی عربی اور حوالہ جات درج کیے گئے ہیں۔ ترجمہ مفہومی ہے؛ کسی فقہی مسئلے یا حدیث کی صحت کے لیے مستند عالم یا اصل ماخذ سے رجوع کریں۔
-      </p>
+            {quranMode === "surah" ? (
+              <>
+                <div className="relative mb-3">
+                  <Search
+                    size={14}
+                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                  />
+                  <input
+                    type="text"
+                    value={surahSearch}
+                    onChange={(e) => setSurahSearch(e.target.value)}
+                    placeholder="Search Surah name or number..."
+                    aria-label="Search Surahs"
+                    className="h-9 w-full rounded-xl border border-white/10 bg-slate-900/90 pl-8 pr-3 text-xs text-white outline-none focus:border-amber-400"
+                  />
+                </div>
+                <div className="max-h-[300px] space-y-1 overflow-y-auto pr-1 lg:max-h-none lg:flex-1">
+                  {filteredSurahs.map((s) => (
+                    <button
+                      key={s.number}
+                      type="button"
+                      onClick={() => setSelectedSurah(s.number)}
+                      className={`flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left text-xs transition ${
+                        selectedSurah === s.number
+                          ? "border-amber-300/50 bg-amber-400/15 text-white"
+                          : "border-transparent bg-white/[.02] text-slate-300 hover:bg-white/[.06]"
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="font-semibold">
+                          {s.number}. {s.englishName}
+                        </div>
+                        <div className="truncate text-[10px] text-slate-400">
+                          {s.englishNameTranslation} · {s.numberOfAyahs} Ayahs
+                        </div>
+                      </div>
+                      <span className="shrink-0 font-bold text-amber-200" dir="rtl" lang="ar">
+                        {s.name}
+                      </span>
+                    </button>
+                  ))}
+                  {surahs.length === 0 && (
+                    <p className="py-4 text-center text-xs text-slate-400">Loading 114 Surahs...</p>
+                  )}
+                </div>
+              </>
+            ) : (
+              <div className="grid grid-cols-3 gap-2 overflow-y-auto pr-1">
+                {Array.from({ length: 30 }, (_, i) => i + 1).map((j) => (
+                  <button
+                    key={j}
+                    type="button"
+                    onClick={() => setSelectedJuz(j)}
+                    className={`rounded-xl border py-3 text-xs font-bold transition ${
+                      selectedJuz === j
+                        ? "border-amber-300/55 bg-amber-400/20 text-white"
+                        : "border-white/10 bg-white/[.03] text-slate-300 hover:bg-white/10"
+                    }`}
+                  >
+                    Juz {j}
+                  </button>
+                ))}
+              </div>
+            )}
+          </aside>
+
+          {/* Right Quran Reader & Recitation Controls */}
+          <section className="ww-glass-card flex flex-col p-4 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+              <div>
+                <h2 className="text-xl font-bold text-white">
+                  {quranMode === "surah"
+                    ? currentSurahMeta
+                      ? `${currentSurahMeta.number}. ${currentSurahMeta.englishName} (${currentSurahMeta.englishNameTranslation})`
+                      : `Surah ${selectedSurah}`
+                    : `Juz ${selectedJuz} of 30`}
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-400">
+                  Authentic Uthmani script · Sahih International (EN) · Fateh Muhammad Jalandhry (UR) · Source: AlQuran.cloud
+                </p>
+              </div>
+              {quranMode === "surah" && currentSurahMeta && (
+                <div className="text-2xl font-bold text-amber-200" dir="rtl" lang="ar">
+                  {currentSurahMeta.name}
+                </div>
+              )}
+            </div>
+
+            {/* Audio Recitation & Translation Toggles */}
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300/20 bg-black/25 p-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={toggleQuranPlay}
+                  disabled={ayahs.length === 0}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300/40 bg-amber-500/20 px-3 py-2 text-xs font-bold text-amber-100 hover:bg-amber-500/30 disabled:opacity-50"
+                >
+                  {playingAyahIdx !== null ? <Pause size={14} /> : <Play size={14} />}
+                  <span>{playingAyahIdx !== null ? "Pause Recitation" : "Play Recitation"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void playAyahAtIndex(Math.max(0, (playingAyahIdx ?? 0) - 1))
+                  }
+                  disabled={ayahs.length === 0}
+                  aria-label="Previous Ayah"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-white/[.05] text-slate-200 hover:bg-white/15"
+                >
+                  <SkipBack size={14} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void playAyahAtIndex(Math.min(ayahs.length - 1, (playingAyahIdx ?? -1) + 1))
+                  }
+                  disabled={ayahs.length === 0}
+                  aria-label="Next Ayah"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-white/[.05] text-slate-200 hover:bg-white/15"
+                >
+                  <SkipForward size={14} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setQuranMuted((m) => !m)}
+                  aria-label={quranMuted ? "Unmute Quran audio" : "Mute Quran audio"}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-white/[.05] text-slate-200 hover:bg-white/15"
+                >
+                  {quranMuted ? <VolumeX size={14} /> : <Volume2 size={14} />}
+                </button>
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={quranMuted ? 0 : quranVolume}
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    setQuranVolume(v);
+                    setQuranMuted(v === 0);
+                  }}
+                  aria-label="Quran recitation volume"
+                  className="h-1.5 w-20 accent-amber-400"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <select
+                  aria-label="Quran Reciter"
+                  value={reciter}
+                  onChange={(e) => setReciter(e.target.value)}
+                  className="rounded-lg border border-white/15 bg-slate-900 px-2.5 py-1.5 text-xs text-white"
+                >
+                  {QURAN_RECITERS.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name}
+                    </option>
+                  ))}
+                </select>
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/10 bg-white/[.04] px-2.5 py-1.5 text-slate-200">
+                  <input
+                    type="checkbox"
+                    checked={showEnglish}
+                    onChange={(e) => setShowEnglish(e.target.checked)}
+                    className="accent-amber-400"
+                  />
+                  EN
+                </label>
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/10 bg-white/[.04] px-2.5 py-1.5 text-slate-200">
+                  <input
+                    type="checkbox"
+                    checked={showUrdu}
+                    onChange={(e) => setShowUrdu(e.target.checked)}
+                    className="accent-amber-400"
+                  />
+                  اردو
+                </label>
+              </div>
+            </div>
+
+            {quranLoading ? (
+              <div className="flex min-h-[280px] items-center justify-center text-sm text-slate-400">
+                <LoaderCircle className="mr-2 animate-spin text-amber-300" size={20} />
+                Loading authentic Quran verses...
+              </div>
+            ) : quranError ? (
+              <div className="mt-4 rounded-xl border border-amber-400/30 bg-amber-500/10 p-4 text-xs text-amber-100">
+                {quranError}
+              </div>
+            ) : (
+              <div className="mt-4 max-h-[600px] space-y-3 overflow-y-auto pr-1">
+                {ayahs.map((ayah, idx) => {
+                  const isCurrent = playingAyahIdx === idx;
+                  return (
+                    <article
+                      key={ayah.number}
+                      className={`rounded-2xl border p-4 transition ${
+                        isCurrent
+                          ? "border-amber-300/60 bg-amber-400/15"
+                          : "border-white/[.08] bg-white/[.03]"
+                      }`}
+                    >
+                      <div className="mb-3 flex items-center justify-between gap-2">
+                        <span className="rounded-lg bg-amber-400/15 px-2.5 py-1 text-[11px] font-bold text-amber-200">
+                          {ayah.surahName ? `${ayah.surahName} · ` : ""}Ayah {ayah.numberInSurah}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => void playAyahAtIndex(idx)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[.05] px-2.5 py-1 text-[11px] text-slate-200 hover:bg-amber-500/20"
+                        >
+                          <Play size={11} /> {isCurrent ? "Playing" : "Listen"}
+                        </button>
+                      </div>
+                      <p
+                        dir="rtl"
+                        lang="ar"
+                        className="text-right text-2xl leading-[2.3] text-white sm:text-3xl"
+                      >
+                        {ayah.arabic}
+                      </p>
+                      {showUrdu && ayah.urdu && (
+                        <p
+                          dir="rtl"
+                          lang="ur"
+                          className="mt-3 text-right text-sm leading-8 text-amber-100/90"
+                        >
+                          {ayah.urdu}
+                        </p>
+                      )}
+                      {showEnglish && ayah.english && (
+                        <p className="mt-2.5 text-xs leading-6 text-slate-300">{ayah.english}</p>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {/* ================= TAB 2: ADHAN LIBRARY & PRAYER TIMES ================= */}
+      {tab === "adhan" && (
+        <div className="space-y-6">
+          <section className="ww-glass-card p-5 sm:p-6">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <h2 className="text-lg font-bold text-white">Verified Public-Domain Adhan Library</h2>
+                <p className="mt-1 text-xs text-slate-400">
+                  Play verified CC0 and Public Domain Mark 1.0 Adhan recordings bundled directly with WeatherWise 360.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const audio = adhanAudioRef.current;
+                    if (!audio) return;
+                    setAdhanNotice("");
+                    if (adhanPlaying) {
+                      audio.pause();
+                      setAdhanPlaying(false);
+                    } else {
+                      audio.volume = adhanMuted ? 0 : adhanVolume;
+                      audio.muted = adhanMuted;
+                      try {
+                        await audio.play();
+                        setAdhanPlaying(true);
+                      } catch {
+                        setAdhanNotice("Tap Play again to start audio in this browser.");
+                      }
+                    }
+                  }}
+                  className="inline-flex items-center gap-2 rounded-xl border border-amber-300/45 bg-amber-500/20 px-4 py-2 text-xs font-bold text-amber-100 hover:bg-amber-500/30"
+                >
+                  {adhanPlaying ? <Pause size={15} /> : <Play size={15} />}
+                  <span>{adhanPlaying ? "Pause" : "Play Selected Track"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAdhanMuted((m) => !m)}
+                  aria-label={adhanMuted ? "Unmute Adhan library" : "Mute Adhan library"}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[.05] text-slate-200"
+                >
+                  {adhanMuted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+                </button>
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={adhanMuted ? 0 : adhanVolume}
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    setAdhanVolume(v);
+                    setAdhanMuted(v === 0);
+                  }}
+                  aria-label="Adhan library volume"
+                  className="h-1.5 w-24 accent-amber-400"
+                />
+              </div>
+            </div>
+
+            {adhanNotice && <p className="mt-3 text-xs text-amber-200">{adhanNotice}</p>}
+
+            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+              {ADHAN_LIBRARY.map((track) => {
+                const selected = track.id === selectedAdhanId;
+                return (
+                  <button
+                    key={track.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedAdhanId(track.id);
+                      setAdhanPlaying(false);
+                      if (adhanAudioRef.current) {
+                        adhanAudioRef.current.pause();
+                        adhanAudioRef.current.currentTime = 0;
+                      }
+                    }}
+                    className={`rounded-2xl border p-4 text-left transition ${
+                      selected
+                        ? "border-amber-300/60 bg-amber-400/15"
+                        : "border-white/10 bg-white/[.03] hover:bg-white/[.07]"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="font-bold text-white">{track.title}</div>
+                        <div className="mt-0.5 text-xs text-amber-200" dir="rtl" lang="ur">
+                          {track.urduTitle}
+                        </div>
+                      </div>
+                      <span className="rounded-full border border-white/15 bg-white/10 px-2 py-0.5 text-[10px] font-bold text-slate-200">
+                        {track.type}
+                      </span>
+                    </div>
+                    <div className="mt-3 flex items-center justify-between text-[11px] text-slate-400">
+                      <span>{track.reciter}</span>
+                      <span className="text-emerald-300">{track.license}</span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="mt-4 flex items-start gap-2 rounded-xl border border-white/10 bg-white/[.03] p-3 text-[11px] leading-5 text-slate-400">
+              <Info size={15} className="mt-0.5 shrink-0 text-amber-300" />
+              <p>
+                All bundled recordings above are verified CC0 1.0 or Public Domain Mark 1.0 assets. Official Masjid al-Haram (Makkah) and Masjid an-Nabawi (Madinah) broadcast audio requires explicit redistribution licensing and is therefore not bundled without permission.
+              </p>
+            </div>
+          </section>
+
+          <PrayerTimesWidget
+            latitude={location.latitude}
+            longitude={location.longitude}
+            city={location.fullLabel}
+            timezone={location.timezone}
+          />
+        </div>
+      )}
+
+      {/* ================= TAB 3: REAL GPS-BASED QIBLA COMPASS ================= */}
+      {tab === "qibla" && (
+        <section className="ww-glass-card mx-auto max-w-2xl p-6 sm:p-8 text-center">
+          <div className="inline-flex items-center gap-2 rounded-full border border-amber-300/35 bg-amber-400/15 px-3 py-1 text-xs font-bold text-amber-200">
+            <Compass size={14} /> EXACT GREAT-CIRCLE QIBLA BEARING
+          </div>
+          <h2 className="mt-3 text-2xl font-bold text-white">Qibla Direction Compass</h2>
+          <p className="mt-1 text-xs text-slate-300">
+            Calculated from <strong className="text-white">{location.fullLabel}</strong> (
+            {location.latitude.toFixed(4)}°, {location.longitude.toFixed(4)}°) to the Holy Kaaba, Makkah.
+          </p>
+
+          {/* Interactive SVG Compass Dial */}
+          <div className="mx-auto my-7 relative flex h-64 w-64 items-center justify-center">
+            <svg viewBox="0 0 240 240" className="h-full w-full drop-shadow-2xl">
+              <circle cx="120" cy="120" r="112" fill="#07152c" stroke="rgba(251,191,36,0.35)" strokeWidth="3" />
+              <circle cx="120" cy="120" r="92" fill="none" stroke="rgba(148,197,255,0.16)" strokeWidth="1.5" strokeDasharray="4 6" />
+              <text x="120" y="26" textAnchor="middle" fill="#f8fafc" fontSize="14" fontWeight="bold">N</text>
+              <text x="216" y="125" textAnchor="middle" fill="#94a3b8" fontSize="13" fontWeight="bold">E</text>
+              <text x="120" y="224" textAnchor="middle" fill="#94a3b8" fontSize="13" fontWeight="bold">S</text>
+              <text x="24" y="125" textAnchor="middle" fill="#94a3b8" fontSize="13" fontWeight="bold">W</text>
+
+              {/* Rotating Qibla Pointer */}
+              <g transform={`rotate(${needleRotation} 120 120)`}>
+                <polygon points="120,34 110,120 130,120" fill="#fbbf24" />
+                <polygon points="120,202 112,120 128,120" fill="#334155" />
+                <circle cx="120" cy="120" r="11" fill="#0f172a" stroke="#fbbf24" strokeWidth="3" />
+              </g>
+            </svg>
+          </div>
+
+          <div className="grid grid-cols-3 gap-3 text-center">
+            <div className="rounded-xl border border-white/10 bg-white/[.04] p-3">
+              <div className="text-[10px] uppercase tracking-wider text-slate-400">Qibla Angle</div>
+              <div className="mt-1 text-xl font-bold text-amber-200">{qibla.bearing}°</div>
+              <div className="text-[11px] text-slate-400">{qibla.cardinal} from North</div>
+            </div>
+            <div className="rounded-xl border border-white/10 bg-white/[.04] p-3">
+              <div className="text-[10px] uppercase tracking-wider text-slate-400">Distance</div>
+              <div className="mt-1 text-xl font-bold text-white">
+                {qibla.distanceKm.toLocaleString()} km
+              </div>
+              <div className="text-[11px] text-slate-400">To Kaaba, Makkah</div>
+            </div>
+            <div className="rounded-xl border border-white/10 bg-white/[.04] p-3">
+              <div className="text-[10px] uppercase tracking-wider text-slate-400">Sensor</div>
+              <div className="mt-1 text-xl font-bold text-sky-300">
+                {deviceHeading !== null ? `${Math.round(deviceHeading)}°` : "Manual"}
+              </div>
+              <div className="text-[11px] text-slate-400">
+                {deviceHeading !== null ? "Live Heading" : "True North Ref"}
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-5 flex flex-wrap justify-center gap-2.5">
+            <button
+              type="button"
+              onClick={handleUseMyLocation}
+              disabled={gpsLoading}
+              className="primary-btn inline-flex items-center gap-2 text-xs"
+            >
+              <Navigation size={14} /> Refresh GPS Coordinates
+            </button>
+            <button
+              type="button"
+              onClick={() => void enableCompassSensor()}
+              className="inline-flex items-center gap-2 rounded-xl border border-amber-300/40 bg-amber-500/15 px-4 py-2.5 text-xs font-bold text-amber-100 hover:bg-amber-500/25"
+            >
+              <Compass size={14} /> Enable Live Compass Sensor
+            </button>
+          </div>
+          <p className="mt-3 text-xs text-slate-400">{compassStatus}</p>
+        </section>
+      )}
+
+      {/* ================= TAB 4: DIGITAL TASBEEH ================= */}
+      {tab === "tasbeeh" && (
+        <section className="ww-glass-card mx-auto max-w-2xl p-6 sm:p-8 text-center">
+          <div className="mb-4 flex flex-wrap justify-center gap-1.5">
+            {TASBEEH_PRESETS.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => {
+                  setPresetId(preset.id);
+                  setTasbeehTarget(preset.defaultTarget);
+                  persistTasbeeh(tasbeehCount, preset.defaultTarget, tasbeehLifetime, preset.id);
+                }}
+                className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                  presetId === preset.id
+                    ? "border-amber-300/60 bg-amber-400/20 text-white"
+                    : "border-white/10 bg-white/[.04] text-slate-300 hover:bg-white/10"
+                }`}
+              >
+                {preset.transliteration}
+              </button>
+            ))}
+          </div>
+
+          <div className="mt-4 text-3xl font-bold text-amber-200 sm:text-4xl" dir="rtl" lang="ar">
+            {activeTasbeeh.arabic}
+          </div>
+          <p className="mt-1.5 text-sm text-slate-300" dir="rtl" lang="ur">
+            {activeTasbeeh.urdu}
+          </p>
+
+          {/* Giant Tactile Tap Counter */}
+          <button
+            type="button"
+            onClick={handleTasbeehTap}
+            aria-label="Increment Tasbeeh counter"
+            className="mx-auto my-7 flex h-52 w-52 flex-col items-center justify-center rounded-full border-4 border-amber-300/50 bg-gradient-to-br from-amber-500/25 via-slate-900 to-slate-950 shadow-[0_0_50px_rgba(251,191,36,0.18)] transition active:scale-95"
+          >
+            <span className="text-6xl font-bold tabular-nums text-white">{tasbeehCount}</span>
+            <span className="mt-2 text-xs font-semibold text-amber-200">
+              Target: {tasbeehTarget} ({tasbeehPct}%)
+            </span>
+            <span className="mt-1 text-[10px] uppercase tracking-widest text-slate-400">
+              Tap to Count
+            </span>
+          </button>
+
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <select
+              aria-label="Tasbeeh target"
+              value={tasbeehTarget}
+              onChange={(e) => {
+                const nextT = Number(e.target.value);
+                setTasbeehTarget(nextT);
+                persistTasbeeh(tasbeehCount, nextT, tasbeehLifetime, presetId);
+              }}
+              className="rounded-xl border border-white/15 bg-slate-900 px-3 py-2 text-xs text-white"
+            >
+              {[33, 34, 99, 100, 1000].map((n) => (
+                <option key={n} value={n}>
+                  Target: {n}
+                </option>
+              ))}
+            </select>
+
+            <button
+              type="button"
+              onClick={() => {
+                setTasbeehCount(0);
+                persistTasbeeh(0, tasbeehTarget, tasbeehLifetime, presetId);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/[.05] px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-white/15"
+            >
+              <RotateCcw size={14} /> Reset Session
+            </button>
+
+            <span className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-3.5 py-2 text-xs font-semibold text-emerald-200">
+              Lifetime Dhikr: {tasbeehLifetime.toLocaleString()}
+            </span>
+          </div>
+        </section>
+      )}
+
+      {/* ================= TAB 5: DUAS, AZKAR & RAMADAN ================= */}
+      {tab === "duas" && (
+        <div className="space-y-6">
+          {/* Ramadan & Hijri Schedule Card */}
+          <section className="rounded-2xl border border-amber-300/30 bg-gradient-to-br from-amber-950/55 via-slate-900 to-slate-950 p-5 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-200">
+                  <CalendarDays size={15} /> HIJRI &amp; RAMADAN SCHEDULE
+                </div>
+                <h2 className="mt-1.5 text-xl font-bold text-white">
+                  {ramadanTimings?.hijriText || "Hijri Calendar & Fasting Times"}
+                </h2>
+                <p className="mt-1 text-xs text-slate-300">
+                  {ramadanTimings?.isRamadan
+                    ? `Ramadan Mubarak! Today's Sehri & Iftar times for ${location.displayName}.`
+                    : `Daily Suhoor (Fajr) & Iftar (Maghrib) fasting schedule for ${location.displayName}.`}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="rounded-xl border border-amber-300/25 bg-black/25 px-4 py-2.5 text-center">
+                  <div className="text-[10px] uppercase text-amber-200">Sehri / Fajr</div>
+                  <div className="text-lg font-bold tabular-nums text-white">
+                    {ramadanTimings?.fajr || "--:--"}
+                  </div>
+                </div>
+                <div className="rounded-xl border border-amber-300/25 bg-black/25 px-4 py-2.5 text-center">
+                  <div className="text-[10px] uppercase text-amber-200">Iftar / Maghrib</div>
+                  <div className="text-lg font-bold tabular-nums text-white">
+                    {ramadanTimings?.maghrib || "--:--"}
+                  </div>
+                </div>
+                <Link
+                  href="/prayer-calendar"
+                  className="primary-btn text-xs no-underline"
+                >
+                  Full Hijri Calendar ↗
+                </Link>
+              </div>
+            </div>
+          </section>
+
+          {/* Category Filter */}
+          <div className="flex flex-wrap gap-2">
+            {[
+              ["all", "All Duas & Azkar"],
+              ["morning", "Morning Azkar"],
+              ["evening", "Evening Azkar"],
+              ["quranic", "Quranic Rabbana"],
+              ["adhan", "Adhan"],
+              ["travel", "Rain & Travel"],
+            ].map(([cat, label]) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setDuaCategory(cat)}
+                className={`rounded-xl border px-3 py-1.5 text-xs font-semibold ${
+                  duaCategory === cat
+                    ? "border-amber-300/55 bg-amber-400/20 text-white"
+                    : "border-white/10 bg-white/[.04] text-slate-300 hover:bg-white/10"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2">
+            {filteredDuas.map((dua) => (
+              <article key={dua.id} className="ww-glass-card p-5 sm:p-6">
+                <div className="flex items-start justify-between gap-2">
+                  <h3 className="font-bold text-amber-200">{dua.titleEn}</h3>
+                  <span className="text-xs font-semibold text-amber-100" dir="rtl" lang="ur">
+                    {dua.titleUr}
+                  </span>
+                </div>
+                <p dir="rtl" lang="ar" className="mt-4 text-right text-xl leading-[2.2] text-white">
+                  {dua.arabic}
+                </p>
+                <p dir="rtl" lang="ur" className="mt-3 text-right text-sm leading-7 text-slate-200">
+                  {dua.urdu}
+                </p>
+                <p className="mt-2.5 text-xs leading-6 text-slate-400">{dua.english}</p>
+                <div className="mt-3 flex items-center gap-1.5 border-t border-white/10 pt-2.5 text-[11px] text-amber-300/85">
+                  <CheckCircle2 size={12} /> {dua.source}
+                </div>
+              </article>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ================= TAB 6: NEARBY MOSQUE FINDER ================= */}
+      {tab === "mosques" && (
+        <section className="ww-glass-card p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-bold text-white">Nearby Mosque Finder</h2>
+              <p className="mt-1 text-xs text-slate-400">
+                Real OpenStreetMap Overpass lookup around <strong className="text-white">{location.fullLabel}</strong>.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                aria-label="Search radius"
+                value={mosqueRadiusKm}
+                onChange={(e) => setMosqueRadiusKm(Number(e.target.value))}
+                className="h-10 rounded-xl border border-white/15 bg-slate-900 px-3 text-xs text-white"
+              >
+                <option value={2}>Within 2 km</option>
+                <option value={5}>Within 5 km</option>
+                <option value={10}>Within 10 km</option>
+              </select>
+              <button
+                type="button"
+                onClick={() => void searchNearbyMosques()}
+                disabled={mosquesLoading}
+                className="primary-btn inline-flex h-10 items-center gap-2 text-xs"
+              >
+                {mosquesLoading ? (
+                  <LoaderCircle size={14} className="animate-spin" />
+                ) : (
+                  <Search size={14} />
+                )}
+                <span>Find Nearby Mosques</span>
+              </button>
+            </div>
+          </div>
+
+          {mosquesError && (
+            <div className="mt-4 rounded-xl border border-amber-400/30 bg-amber-500/10 p-3 text-xs text-amber-100">
+              {mosquesError}
+            </div>
+          )}
+
+          {!mosquesQueried && !mosquesLoading && (
+            <div className="mt-5 rounded-xl border border-white/10 bg-white/[.03] p-6 text-center text-xs text-slate-300">
+              Click <strong>Find Nearby Mosques</strong> to search live OpenStreetMap listings within {mosqueRadiusKm} km of {location.displayName}.
+            </div>
+          )}
+
+          {mosquesQueried && !mosquesLoading && !mosquesError && mosques.length === 0 && (
+            <div className="mt-5 rounded-xl border border-white/10 bg-white/[.03] p-6 text-center text-xs text-slate-400">
+              No mapped mosques found in OpenStreetMap within {mosqueRadiusKm} km. Try increasing the radius to 10 km.
+            </div>
+          )}
+
+          {mosques.length > 0 && (
+            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+              {mosques.map((m) => (
+                <article
+                  key={m.id}
+                  className="flex items-start justify-between gap-3 rounded-2xl border border-white/10 bg-white/[.04] p-4"
+                >
+                  <div className="min-w-0">
+                    <div className="font-bold text-white">{m.name}</div>
+                    <div className="mt-0.5 text-xs text-slate-400">{m.address}</div>
+                    <div className="mt-1.5 text-xs font-semibold text-amber-200">
+                      {m.distanceKm} km away
+                    </div>
+                  </div>
+                  <a
+                    href={`https://www.google.com/maps/search/?api=1&query=${m.lat},${m.lon}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-sky-400/30 bg-sky-500/15 px-3 py-2 text-[11px] font-semibold text-sky-100 no-underline hover:bg-sky-500/25"
+                  >
+                    Directions <ExternalLink size={12} />
+                  </a>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
     </AppShell>
   );
 }

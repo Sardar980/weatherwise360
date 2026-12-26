@@ -10,11 +10,13 @@ import {
   CalendarDays,
   Clock3,
   CloudSun,
+  Gamepad2,
   Globe2,
   LayoutDashboard,
   Map,
   Moon,
   MoonStar,
+  Palette,
   Plane,
   Scale,
   Settings,
@@ -69,8 +71,9 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    heading: "QUEST & ASSISTANT",
+    heading: "QUEST & GAMING",
     items: [
+      { label: "Weather Games", href: "/games", icon: Gamepad2, accent: "sky" },
       { label: "Weather Quest", href: "/gamification", icon: Trophy, accent: "amber", showLevelPill: true },
       { label: "Weather Assistant", href: "/assistant", icon: Bot, accent: "emerald" },
       { label: "Community", href: "/community", icon: Users },
@@ -79,8 +82,8 @@ const NAV_GROUPS: NavGroup[] = [
   {
     heading: "ISLAMIC LIFE",
     items: [
+      { label: "Islamic Center", href: "/islamic", icon: MoonStar, accent: "amber" },
       { label: "Prayer & Hijri", href: "/prayer-calendar", icon: Moon, accent: "amber" },
-      { label: "Islamic Corner", href: "/islamic", icon: MoonStar, accent: "amber" },
     ],
   },
 ];
@@ -225,6 +228,14 @@ export default function AppSidebar({
           </div>
           <nav className="flex flex-col gap-0.5" aria-label="Preferences">
             <Link
+              href="/wallpapers"
+              onClick={onCloseMobile}
+              aria-current={isActive("/wallpapers") ? "page" : undefined}
+              className={`nav-link text-[13px] ${isActive("/wallpapers") ? "active" : ""}`}
+            >
+              <Palette size={17} /> Wallpapers Library
+            </Link>
+            <Link
               href="/settings"
               onClick={onCloseMobile}
               aria-current={isActive("/settings") ? "page" : undefined}
@@ -257,7 +268,7 @@ export default function AppSidebar({
             Live global forecasts, air quality, prayer timings &amp; atmospheric quests.
           </p>
           <div className="mt-2.5 text-[9px] font-semibold tracking-wider text-slate-500">
-            POWERED BY OPEN-METEO
+            CREATED BY SARDAR MOBEEN • MOBEEN DIGITAL SOLUTIONS
           </div>
         </div>
       </div>

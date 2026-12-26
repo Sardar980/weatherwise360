@@ -24,27 +24,19 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Prepare Capacitor Android
+      - name: Prepare Capacitor Android offline assets & sync
         run: |
-          mkdir -p out assets
-          npx cap add android
-
-      - name: Generate WeatherWise branded launcher icon
-        run: |
-          node --input-type=module <<'NODE'
-          import sharp from 'sharp';
-          import { readFile } from 'node:fs/promises';
-          const svg = await readFile('public/weatherwise360-logo.svg');
-          await sharp(svg).resize(1024, 1024, {fit:'contain'}).png().toFile('assets/icon-only.png');
-          const splashLogo = await sharp(svg).resize(1200, 1200, {fit:'contain'}).png().toBuffer();
-          await sharp({create:{width:2732,height:2732,channels:4,background:'#07152f'}})
-            .composite([{input:splashLogo,gravity:'centre'}])
-            .png().toFile('assets/splash.png');
-          NODE
-          npx capacitor-assets generate --android
+          mkdir -p out/audio
+          cp public/offline.html out/index.html
+          cp public/weatherwise360-logo.svg out/
+          cp public/audio/* out/audio/
+          if [ ! -d android ]; then
+            npx cap add android
+            npx capacitor-assets generate --android
+          fi
           npx cap sync android
 
-      - name: Build APK
+      - name: Build Debug APK
         run: |
           cd android
           chmod +x gradlew

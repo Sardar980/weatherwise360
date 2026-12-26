@@ -1,0 +1,31 @@
+{
+  "name": "WEATHERWISE 360",
+  "short_name": "WeatherWise 360",
+  "description": "Global Weather Intelligence, Forecasts, Air Quality, Islamic Center & Atmospheric Quests — Created by Sardar Mobeen • Mobeen Digital Solutions.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#07152f",
+  "theme_color": "#07152f",
+  "categories": ["weather", "lifestyle", "utilities"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
