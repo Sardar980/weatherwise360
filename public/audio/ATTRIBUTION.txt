@@ -1,0 +1,8 @@
+Adhan Audio Attribution & License
+=================================
+File: public/audio/adhan.mp3
+Original file: File:Beautiful adhan.ogg (MP3 transcode)
+Source: https://commons.wikimedia.org/wiki/File:Beautiful_adhan.ogg
+Author: Adam-synagda (Own work, 29 April 2022)
+License: Creative Commons CC0 1.0 Universal Public Domain Dedication
+License URL: https://creativecommons.org/publicdomain/zero/1.0/

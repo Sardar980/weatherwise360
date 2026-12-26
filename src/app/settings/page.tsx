@@ -14,7 +14,7 @@ export default function SettingsPage() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [unit, setUnit] = useState("C");
-  const [city, setCity] = useState("Islamabad");
+  const [city, setCity] = useState("");
   const [notifications, setNotifications] = useState(true);
   const [language, setLanguage] = useState("en");
   const [autoLocation, setAutoLocation] = useState(true);
@@ -40,13 +40,23 @@ export default function SettingsPage() {
         .eq("id", user.id)
         .maybeSingle();
 
+      const localLastCity = (() => {
+        try {
+          return localStorage.getItem("ww360-last-city") || "";
+        } catch {
+          return "";
+        }
+      })();
+
       if (error) {
         setMessage("Settings load nahi ho sakin: " + error.message);
       } else if (data) {
         setUnit(data.temperature_unit || "C");
-        setCity(data.default_city || "Islamabad");
+        setCity(data.default_city || localLastCity || "Havelian");
         setNotifications(data.notifications_enabled ?? true);
         setLanguage(data.language || "en");
+      } else {
+        setCity(localLastCity || "Havelian");
       }
 
       try {
@@ -63,7 +73,7 @@ export default function SettingsPage() {
       setLoading(false);
     }
 
-    loadSettings();
+    void loadSettings();
   }, [supabase, router]);
 
   async function saveSettings() {
@@ -77,11 +87,13 @@ export default function SettingsPage() {
       return;
     }
 
+    const cleanCity = city.trim() || "Havelian";
+
     const { error } = await supabase
       .from("profiles")
       .update({
         temperature_unit: unit,
-        default_city: city.trim() || "Islamabad",
+        default_city: cleanCity,
         notifications_enabled: notifications,
         language,
       })
@@ -94,6 +106,7 @@ export default function SettingsPage() {
     }
 
     try {
+      localStorage.setItem("ww360-last-city", cleanCity);
       localStorage.setItem("ww360-auto-location", String(autoLocation));
       localStorage.setItem("ww360-time-format", timeFormat);
       localStorage.setItem("ww360-theme", theme);
@@ -199,11 +212,13 @@ export default function SettingsPage() {
             <div>
               <h2 className="font-semibold text-lg mb-3">Wallpaper Experience</h2>
               <div className="space-y-3">
-                {[
-                  ["Automatic wallpaper rotation", wallpaperAuto, setWallpaperAuto],
-                  ["Match wallpapers to live weather", weatherSync, setWeatherSync],
-                  ["Atmospheric animations", animations, setAnimations]
-                ].map(([label, value, setter]: any) => (
+                {(
+                  [
+                    ["Automatic wallpaper rotation", wallpaperAuto, setWallpaperAuto],
+                    ["Match wallpapers to live weather", weatherSync, setWeatherSync],
+                    ["Atmospheric animations", animations, setAnimations],
+                  ] as Array<[string, boolean, (value: boolean) => void]>
+                ).map(([label, value, setter]) => (
                   <label key={label} className="flex items-center justify-between gap-4 rounded-xl bg-slate-800 p-4 cursor-pointer">
                     <span className="font-medium">{label}</span>
                     <input type="checkbox" checked={value} onChange={e => setter(e.target.checked)} className="w-5 h-5 accent-blue-500"/>

@@ -2,7 +2,13 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Sun, Moon, Sunrise, Sunset, Clock, RefreshCw } from "lucide-react";
+import { ArrowLeft, Sun, Moon, Sunrise, Sunset, Clock, RefreshCw, MapPin } from "lucide-react";
+import {
+  ActiveLocation,
+  FALLBACK_LOCATION,
+  LOCATION_CHANGE_EVENT,
+  getInitialPageLocation,
+} from "@/lib/location";
 
 type AstroData = {
   sunrise: string;
@@ -12,12 +18,26 @@ type AstroData = {
   solar_noon: string;
 };
 
-function formatTime(value: string) {
-  return new Date(value).toLocaleTimeString("en-US", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true,
-  });
+function formatLocal12Hour(isoLocal: string) {
+  const match = isoLocal.match(/T(\d{2}):(\d{2})/);
+  if (!match) return isoLocal;
+  const h24 = Number(match[1]);
+  const m = match[2];
+  const suffix = h24 >= 12 ? "PM" : "AM";
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return `${String(h12).padStart(2, "0")}:${m} ${suffix}`;
+}
+
+function computeLocalSolarNoon(sunriseIso: string, sunsetIso: string) {
+  const m1 = sunriseIso.match(/T(\d{2}):(\d{2})/);
+  const m2 = sunsetIso.match(/T(\d{2}):(\d{2})/);
+  if (!m1 || !m2) return "--";
+  const startMin = Number(m1[1]) * 60 + Number(m1[2]);
+  const endMin = Number(m2[1]) * 60 + Number(m2[2]);
+  const mid = Math.round((startMin + endMin) / 2);
+  const h = Math.floor(mid / 60) % 24;
+  const m = mid % 60;
+  return formatLocal12Hour(`2000-01-01T${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`);
 }
 
 function formatDuration(seconds: number) {
@@ -46,86 +66,103 @@ function getMoonPhase(date: Date) {
 }
 
 export default function AstronomyPage() {
+  const [location, setLocation] = useState<ActiveLocation>(FALLBACK_LOCATION);
+  const [ready, setReady] = useState(false);
   const [data, setData] = useState<AstroData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-
-  async function load() {
-    setLoading(true);
-    setError("");
-
-    try {
-      const geo = await fetch(
-        "https://geocoding-api.open-meteo.com/v1/search?name=Islamabad&count=1&language=en&format=json"
-      );
-      if (!geo.ok) throw new Error("Location service unavailable");
-
-      const location = (await geo.json()).results?.[0];
-      if (!location) throw new Error("Islamabad location not found");
-
-      const params = new URLSearchParams({
-        latitude: String(location.latitude),
-        longitude: String(location.longitude),
-        daily: "sunrise,sunset,daylight_duration,sunshine_duration",
-        timezone: "auto",
-        forecast_days: "1",
-      });
-
-      const response = await fetch(
-        `https://api.open-meteo.com/v1/forecast?${params}`
-      );
-      if (!response.ok) throw new Error("Astronomy service unavailable");
-
-      const result = await response.json();
-      const daily = result.daily;
-
-      if (!daily?.sunrise?.[0] || !daily?.sunset?.[0]) {
-        throw new Error("Astronomy data unavailable");
-      }
-
-      const sunrise = daily.sunrise[0];
-      const sunset = daily.sunset[0];
-      const solarNoon = new Date(
-        (new Date(sunrise).getTime() + new Date(sunset).getTime()) / 2
-      ).toISOString();
-
-      setData({
-        sunrise,
-        sunset,
-        daylight_duration: daily.daylight_duration[0],
-        sunshine_duration: daily.sunshine_duration[0],
-        solar_noon: solarNoon,
-      });
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Unable to load astronomy data");
-    } finally {
-      setLoading(false);
-    }
-  }
+  const [reloadToken, setReloadToken] = useState(0);
+  const [moon, setMoon] = useState({ name: "Calculating...", emoji: "🌙", age: "—" });
 
   useEffect(() => {
-    setMoon(getMoonPhase(new Date()));
-    load();
+    const raf = window.requestAnimationFrame(() => {
+      setLocation(getInitialPageLocation());
+      setMoon(getMoonPhase(new Date()));
+      setReady(true);
+    });
+    const onLocationChange = (event: Event) => {
+      const detail = (event as CustomEvent<ActiveLocation>).detail;
+      if (detail) setLocation(detail);
+    };
+    window.addEventListener(LOCATION_CHANGE_EVENT, onLocationChange);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.removeEventListener(LOCATION_CHANGE_EVENT, onLocationChange);
+    };
   }, []);
 
-  const [moon, setMoon] = useState({ name: "Calculating...", emoji: "🌙", age: "—" });
+  useEffect(() => {
+    if (!ready) return;
+    const controller = new AbortController();
+    let active = true;
+
+    async function load() {
+      setLoading(true);
+      setError("");
+      try {
+        const params = new URLSearchParams({
+          latitude: String(location.latitude),
+          longitude: String(location.longitude),
+          daily: "sunrise,sunset,daylight_duration,sunshine_duration",
+          timezone: "auto",
+          forecast_days: "1",
+        });
+
+        const response = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`, {
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error("Astronomy service unavailable");
+
+        const result = await response.json();
+        const daily = result.daily;
+
+        if (!daily?.sunrise?.[0] || !daily?.sunset?.[0]) {
+          throw new Error("Astronomy data unavailable");
+        }
+
+        const sunrise = daily.sunrise[0] as string;
+        const sunset = daily.sunset[0] as string;
+
+        if (active) {
+          setData({
+            sunrise: formatLocal12Hour(sunrise),
+            sunset: formatLocal12Hour(sunset),
+            daylight_duration: daily.daylight_duration[0],
+            sunshine_duration: daily.sunshine_duration[0],
+            solar_noon: computeLocalSolarNoon(sunrise, sunset),
+          });
+        }
+      } catch (e) {
+        if (e instanceof DOMException && e.name === "AbortError") return;
+        if (active) setError(e instanceof Error ? e.message : "Unable to load astronomy data");
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    void load();
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [location.latitude, location.longitude, ready, reloadToken]);
 
   const metrics = [
     {
       title: "Sunrise",
-      value: data ? formatTime(data.sunrise) : "--",
+      value: data ? data.sunrise : "--",
       description: "Local sunrise time",
       icon: Sunrise,
     },
     {
       title: "Sunset",
-      value: data ? formatTime(data.sunset) : "--",
+      value: data ? data.sunset : "--",
       description: "Local sunset time",
       icon: Sunset,
     },
     {
       title: "Solar Noon",
-      value: data ? formatTime(data.solar_noon) : "--",
+      value: data ? data.solar_noon : "--",
       description: "Midpoint between sunrise and sunset",
       icon: Sun,
     },
@@ -156,16 +193,18 @@ export default function AstronomyPage() {
         <section className="panel mb-6 p-6 sm:p-8">
           <div className="mb-4 flex items-center gap-3 text-amber-300">
             <Sun size={30} />
-            <span className="text-sm font-semibold tracking-wider">
-              SOLAR & LUNAR INTELLIGENCE
-            </span>
+            <span className="text-sm font-semibold tracking-wider">SOLAR &amp; LUNAR INTELLIGENCE</span>
           </div>
           <h1 className="text-3xl font-bold text-white">Astronomy Center</h1>
-          <p className="mt-2 text-sm text-slate-400">
-            Daily solar timings and lunar phase information for Islamabad, Pakistan.
+          <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-300">
+            <MapPin size={15} className="text-amber-300" />
+            <span>
+              Daily solar timings and lunar phase information for {location.fullLabel}.
+            </span>
           </p>
           <button
-            onClick={load}
+            type="button"
+            onClick={() => setReloadToken((prev) => prev + 1)}
             className="primary-btn mt-5 inline-flex items-center gap-2"
           >
             <RefreshCw size={16} /> Refresh astronomy
@@ -173,20 +212,16 @@ export default function AstronomyPage() {
         </section>
 
         {loading && (
-          <p className="py-12 text-center text-slate-400">
-            Loading astronomy data...
-          </p>
+          <p className="py-12 text-center text-slate-400">Loading astronomy data...</p>
         )}
-        {error && (
-          <p className="py-8 text-center text-amber-300">{error}</p>
-        )}
+        {error && <p className="py-8 text-center text-amber-300">{error}</p>}
 
         {data && (
           <>
             <section className="panel mb-6 p-7">
               <div className="flex flex-wrap items-center justify-between gap-5">
                 <div>
-                  <p className="text-sm text-slate-400">Today's daylight</p>
+                  <p className="text-sm text-slate-400">Today&apos;s daylight</p>
                   <h2 className="mt-2 text-5xl font-bold text-white">
                     {formatDuration(data.daylight_duration)}
                   </h2>
@@ -202,23 +237,17 @@ export default function AstronomyPage() {
                 <div className="rounded-xl bg-white/[.04] p-4">
                   <Sunrise className="mb-2 text-amber-300" />
                   <p className="text-xs text-slate-400">Sunrise</p>
-                  <p className="mt-1 text-xl font-semibold text-white">
-                    {formatTime(data.sunrise)}
-                  </p>
+                  <p className="mt-1 text-xl font-semibold text-white">{data.sunrise}</p>
                 </div>
                 <div className="rounded-xl bg-white/[.04] p-4">
                   <Sunset className="mb-2 text-orange-300" />
                   <p className="text-xs text-slate-400">Sunset</p>
-                  <p className="mt-1 text-xl font-semibold text-white">
-                    {formatTime(data.sunset)}
-                  </p>
+                  <p className="mt-1 text-xl font-semibold text-white">{data.sunset}</p>
                 </div>
               </div>
             </section>
 
-            <h2 className="mb-4 text-xl font-semibold text-white">
-              Solar intelligence
-            </h2>
+            <h2 className="mb-4 text-xl font-semibold text-white">Solar intelligence</h2>
             <div className="weather-grid mb-6">
               {metrics.map(({ title, value, description, icon: Icon }) => (
                 <article className="metric-card" key={title}>
@@ -241,15 +270,12 @@ export default function AstronomyPage() {
             <span className="text-7xl">{moon.emoji}</span>
             <div>
               <p className="text-2xl font-bold text-white">{moon.name}</p>
-              <p className="mt-2 text-sm text-slate-400">
-                Approximate lunar age: {moon.age} days
-              </p>
+              <p className="mt-2 text-sm text-slate-400">Approximate lunar age: {moon.age} days</p>
             </div>
           </div>
           <p className="mt-6 text-xs leading-6 text-slate-500">
-            Solar readings are supplied by Open-Meteo. Moon phase is an astronomical
-            cycle estimate calculated locally and may differ slightly from official
-            observatory calculations.
+            Solar readings are supplied by Open-Meteo. Moon phase is an astronomical cycle estimate
+            calculated locally and may differ slightly from official observatory calculations.
           </p>
         </section>
       </div>

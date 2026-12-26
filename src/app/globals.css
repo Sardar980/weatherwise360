@@ -531,78 +531,7 @@ button { cursor: pointer; }
 }
 
 
-/* WeatherWise 360 compact live-location city search */
-.ww-location-live{min-width:190px!important;max-width:280px}
-.ww-location-search{display:flex;align-items:center;gap:5px;margin-top:3px;width:100%}
-.ww-location-search input{width:100%;min-width:0;height:30px;padding:0 8px 0 29px;border:1px solid #8dcaff35;border-radius:9px;background:#061326;color:#fff;font-size:11px;outline:none}
-.ww-location-search input:focus{border-color:#65baff;box-shadow:0 0 0 2px #38aaff20}
-.ww-location-search input::placeholder{color:#8498b2}
-.ww-location-search button{display:grid;place-items:center;flex:none;width:29px;height:29px;border:1px solid #8dcaff35;border-radius:8px;background:#1c4772;color:#d9efff}
-.ww-location-search button:hover{background:#28649d}
-@media(max-width:700px){.ww-location-live{min-width:0!important;max-width:none;width:100%}.ww-location-search input{height:32px;font-size:12px}}
-
-
-/* WeatherWise 360: prominent, unclipped city search suggestions */
-.content { position: relative; }
-.content > header { position: relative; z-index: 1200; }
-.ww-live-info { position: relative; z-index: 1201; }
-.ww-location-live { position: relative; z-index: 1202; min-width: 300px !important; }
-.ww-location-search { position: relative; z-index: 1203; }
-.ww-location-search > .relative { position: relative; z-index: 1204; }
-.ww-location-search input { height: 38px !important; font-size: 13px !important; }
-.ww-location-search > .relative > div[ class*="absolute" ],
-.ww-location-search .absolute.left-0.right-0 {
-  position: absolute !important;
-  z-index: 1300 !important;
-  top: calc(100% + 9px) !important;
-  left: 0 !important;
-  right: auto !important;
-  width: min(390px, calc(100vw - 32px)) !important;
-  max-height: min(420px, 65vh) !important;
-  overflow-y: auto !important;
-  padding: 9px !important;
-  border: 1px solid rgba(113,190,255,.45) !important;
-  border-radius: 16px !important;
-  background: #071426 !important;
-  box-shadow: 0 22px 65px rgba(0,0,0,.82), 0 0 0 1px rgba(255,255,255,.04) !important;
-  backdrop-filter: blur(22px) !important;
-}
-.ww-location-search .absolute.left-0.right-0 button {
-  display: block !important;
-  width: 100% !important;
-  min-height: 58px !important;
-  margin: 2px 0 !important;
-  padding: 10px 13px !important;
-  border: 1px solid transparent !important;
-  border-radius: 11px !important;
-  text-align: left !important;
-  white-space: normal !important;
-}
-.ww-location-search .absolute.left-0.right-0 button:hover {
-  background: rgba(59,130,246,.2) !important;
-  border-color: rgba(96,165,250,.35) !important;
-}
-.ww-location-search .absolute.left-0.right-0 button span {
-  overflow-wrap: anywhere;
-}
-.ww-location-live > strong {
-  display: block;
-  max-width: 100%;
-  overflow-wrap: anywhere;
-  line-height: 1.5;
-}
-.ww-wallpaper-control { z-index: 1500 !important; }
-.ww-wallpaper-button {
-  border-color: rgba(125,211,252,.5) !important;
-  background: linear-gradient(135deg,rgba(10,35,65,.96),rgba(20,54,91,.94)) !important;
-  box-shadow: 0 8px 32px rgba(0,0,0,.48), 0 0 22px rgba(56,189,248,.14) !important;
-}
-@media(max-width:700px) {
-  .ww-location-live { min-width: 0 !important; width: 100%; }
-  .ww-location-search .absolute.left-0.right-0 {
-    width: min(390px, calc(100vw - 32px)) !important;
-  }
-}
+/* Legacy location search z-index overrides removed — managed by portal CitySearch & unified layout rules below */
 
 
 /* WeatherWise 360 — Islamic Daily Corner */
@@ -769,34 +698,137 @@ button { cursor: pointer; }
 
 
 
-/* ===== WEATHERWISE 360 | UNIVERSAL MOBILE + APK RESPONSIVE FIX ===== */
-html {
+/* ===== WEATHERWISE 360 | CLEAN RESPONSIVE LAYOUT & STACKING SYSTEM ===== */
+/* Z-Index Scale:
+   0     : Wallpaper background scene
+   1-20  : Dashboard shell & cards
+   1200  : Wallpaper floating control
+   9000  : Mobile sidebar backdrop
+   9100  : Mobile sidebar drawer (< 1024px)
+   9500  : City search portal dropdown
+   9590  : Notification mobile backdrop
+   9600  : Notification portal overlay
+*/
+
+html,
+body {
   width: 100%;
   min-width: 320px;
   overflow-x: clip;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
-body {
-  width: 100%;
-  min-width: 320px;
-  overflow-x: clip;
-}
+
 .weather-shell,
 .weather-shell > .mx-auto,
 .content {
-  min-width: 0 !important;
+  min-width: 0;
   max-width: 100%;
 }
+
 .content {
+  position: relative;
+  z-index: 2;
   flex: 1 1 0%;
   width: 100%;
   overflow-x: clip;
 }
-.content > header {
+
+/* Desktop & Mobile Sidebar Drawer */
+.ww-sidebar {
+  display: none;
+  width: 256px;
+  flex-shrink: 0;
+  background: rgba(5, 13, 29, 0.94);
+  backdrop-filter: blur(24px);
+  border-right: 1px solid rgba(147, 197, 253, 0.14);
+}
+
+@media (min-width: 1024px) {
+  .ww-sidebar {
+    display: flex;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+  }
+}
+
+@media (max-width: 1023px) {
+  .ww-sidebar.ww-sidebar-open {
+    display: flex;
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: min(300px, 86vw);
+    height: 100vh;
+    height: 100dvh;
+    z-index: 9100;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.8);
+    padding-bottom: max(24px, env(safe-area-inset-bottom));
+  }
+}
+
+/* Clean Live Info Strip (Clock | Location & Search | Live Weather) */
+.ww-dashboard-header {
+  position: relative;
+  z-index: 20;
+}
+
+.ww-live-info {
+  display: grid;
+  grid-template-columns: minmax(175px, 0.9fr) minmax(290px, 1.8fr) minmax(175px, 0.9fr);
+  gap: 10px;
+  margin: 0;
+  width: 100%;
+}
+
+.ww-live-info > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
   min-width: 0;
   max-width: 100%;
+  padding: 12px 14px;
+  border: 1px solid rgba(141, 202, 255, 0.24);
+  border-radius: 16px;
+  background: linear-gradient(145deg, rgba(16, 37, 67, 0.92), rgba(7, 17, 34, 0.94));
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.08), 0 8px 24px rgba(0, 0, 0, 0.25);
+  backdrop-filter: blur(18px);
 }
+
+.ww-location-live {
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+
+.ww-location-live > strong {
+  display: block;
+  max-width: 100%;
+  font-size: 14px;
+  line-height: 1.4;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Wallpaper floating control stays below drawers/popovers/modals */
+.ww-wallpaper-control {
+  position: fixed !important;
+  top: auto !important;
+  right: 16px !important;
+  bottom: max(16px, env(safe-area-inset-bottom)) !important;
+  z-index: 1200 !important;
+}
+
+.ww-wallpaper-button {
+  border-color: rgba(125, 211, 252, 0.5) !important;
+  background: linear-gradient(135deg, rgba(10, 35, 65, 0.96), rgba(20, 54, 91, 0.94)) !important;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.48), 0 0 22px rgba(56, 189, 248, 0.14) !important;
+}
+
+/* Hero & Cards Overflow Protection */
 .ww-premium-hero {
   position: relative;
   width: 100%;
@@ -805,6 +837,7 @@ body {
   overflow: hidden;
   isolation: isolate;
 }
+
 .ww-hero-content {
   position: relative;
   z-index: 2;
@@ -812,6 +845,7 @@ body {
   max-width: 670px;
   min-width: 0;
 }
+
 .ww-hero-eyebrow,
 .ww-hero-logo,
 .ww-hero-credit {
@@ -820,22 +854,27 @@ body {
   flex-wrap: wrap;
   overflow-wrap: anywhere;
 }
+
 .ww-hero-eyebrow {
   line-height: 1.8;
-  letter-spacing: clamp(1px, .6vw, 3px);
+  letter-spacing: clamp(1px, 0.6vw, 3px);
 }
+
 .ww-hero-logo {
   align-items: center;
   gap: 10px;
 }
+
 .ww-hero-logo span {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
 .ww-hero-logo-image {
   flex: 0 0 auto;
   object-fit: contain;
 }
+
 .ww-hero-content h2,
 .ww-hero-content h3,
 .ww-hero-content p {
@@ -843,45 +882,55 @@ body {
   overflow-wrap: anywhere;
   word-break: normal;
 }
+
 .ww-hero-content h2 {
   line-height: 1.2;
 }
+
 .ww-hero-content h3,
 .ww-hero-content p {
   line-height: 1.75;
 }
+
 .ww-hero-actions {
   width: 100%;
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
 }
+
 .ww-hero-actions a {
   min-width: 0;
   white-space: normal;
   line-height: 1.5;
 }
+
 .ww-hero-credit {
   width: fit-content;
   max-width: 100%;
   line-height: 1.8;
 }
+
 .ww-hero-credit strong {
   overflow-wrap: anywhere;
 }
+
 .ww-launch-grid {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
+
 .ww-launch-card {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
 .ww-creator-footer,
 .ww-creator-signature {
   width: 100%;
   max-width: 100%;
   min-width: 0;
 }
+
 .ww-creator-name,
 .ww-creator-credit,
 .ww-creator-tagline {
@@ -889,204 +938,205 @@ body {
   overflow-wrap: anywhere;
   white-space: normal;
 }
-@media (max-width: 900px) {
-  .content {
-    padding-left: 18px !important;
-    padding-right: 18px !important;
-  }
+
+/* Tablet breakpoint */
+@media (max-width: 1023px) {
   .ww-live-info {
-    margin-left: 0;
-    width: 100%;
-    display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .ww-live-info > div {
-    min-width: 0;
-    max-width: 100%;
-  }
+
   .ww-location-live {
     grid-column: 1 / -1;
-    width: 100%;
+    order: -1;
+  }
+
+  .ww-launch-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
+/* Mobile breakpoint */
 @media (max-width: 700px) {
   .content {
-    padding: max(14px, env(safe-area-inset-top)) 13px 20px !important;
+    padding: max(14px, env(safe-area-inset-top)) 12px max(76px, env(safe-area-inset-bottom)) !important;
   }
-  .content > header {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 12px;
-    margin-bottom: 20px;
-  }
-  .content > header > div {
-    min-width: 0;
-    max-width: 100%;
-    flex-wrap: wrap;
-  }
-  .content > header h1 {
-    font-size: clamp(19px, 5.5vw, 26px);
-    line-height: 1.35;
-    overflow-wrap: anywhere;
-  }
+
   .ww-live-info {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
-    margin: 0;
   }
+
   .ww-live-info > div {
-    padding: 10px;
-    min-width: 0;
+    padding: 10px 11px;
   }
+
   .ww-live-info strong {
+    font-size: 13px;
     white-space: normal;
     overflow-wrap: anywhere;
   }
-  .ww-location-live {
-    grid-column: 1 / -1;
+
+  .ww-live-info .ww-clock strong {
+    font-size: 16px;
   }
+
   .ww-premium-hero {
     min-height: 0;
-    padding: 27px 17px 25px;
-    margin: 5px 0 23px;
+    padding: 26px 16px 24px;
+    margin: 4px 0 22px;
     border-radius: 22px;
     background-position: 60% center;
   }
+
   .ww-hero-globe {
     width: 78%;
     right: -38%;
     top: 7%;
-    opacity: .38;
+    opacity: 0.35;
     pointer-events: none;
   }
+
   .ww-hero-eyebrow {
     font-size: 9px;
     letter-spacing: 1.2px;
     gap: 7px;
   }
+
   .ww-hero-logo {
-    margin: 15px 0;
+    margin: 14px 0;
     gap: 9px;
     font-size: clamp(14px, 4.3vw, 20px);
-    letter-spacing: .5px;
+    letter-spacing: 0.5px;
   }
+
   .ww-hero-logo-image {
-    width: 48px;
-    height: 48px;
+    width: 46px;
+    height: 46px;
   }
+
   .ww-hero-content h2 {
-    font-size: clamp(28px, 8vw, 39px);
+    font-size: clamp(26px, 7.6vw, 38px);
     letter-spacing: -1px;
     line-height: 1.2;
   }
+
   .ww-hero-content h3 {
     font-size: clamp(15px, 4.2vw, 19px);
     line-height: 1.55;
   }
+
   .ww-hero-content p {
     font-size: 13px;
-    line-height: 1.8;
+    line-height: 1.75;
   }
+
   .ww-hero-actions {
     flex-direction: column;
     align-items: stretch;
     margin-top: 18px;
   }
+
   .ww-hero-actions a {
     width: 100%;
     justify-content: space-between;
     padding: 13px 14px;
     font-size: 12px;
   }
+
   .ww-hero-credit {
     width: 100%;
     gap: 5px 9px;
     margin-top: 18px;
     padding: 10px 11px;
   }
+
   .ww-hero-credit span {
     font-size: 8px;
     letter-spacing: 1px;
   }
+
   .ww-hero-credit strong {
     font-size: 13px;
     letter-spacing: 1px;
   }
+
   .ww-hero-credit i {
     font-size: 8px;
   }
+
   .ww-launch-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 9px;
   }
+
   .ww-launch-card {
-    min-height: 125px;
+    min-height: 124px;
     padding: 12px;
   }
+
   .ww-section-heading {
     align-items: flex-start;
   }
+
   .ww-section-heading h2 {
     font-size: 19px;
     line-height: 1.45;
   }
+
   .ww-section-caption {
     display: none;
   }
-  .ww-creator-footer {
-    margin-top: 35px;
-    padding: 25px 10px max(20px, env(safe-area-inset-bottom));
+
+  .ww-wallpaper-control {
+    right: 12px !important;
+    bottom: max(12px, env(safe-area-inset-bottom)) !important;
   }
+
+  .ww-creator-footer {
+    margin-top: 32px;
+    padding: 24px 10px max(20px, env(safe-area-inset-bottom));
+  }
+
   .ww-creator-name {
     font-size: clamp(19px, 6vw, 25px);
     letter-spacing: 1.5px;
   }
+
   .ww-creator-credit {
     width: 100%;
     padding: 10px 8px;
     font-size: 8px;
-    letter-spacing: .7px;
+    letter-spacing: 0.7px;
     line-height: 1.8;
   }
+
   .ww-creator-credit strong {
     font-size: 10px;
   }
+
   .ww-creator-tagline {
     font-size: 7px;
     letter-spacing: 1.3px;
     line-height: 1.8;
   }
 }
+
 @media (max-width: 380px) {
   .content {
     padding-left: 10px !important;
     padding-right: 10px !important;
   }
+
   .ww-premium-hero {
-    padding: 23px 13px;
+    padding: 22px 13px;
   }
+
   .ww-hero-logo-image {
     width: 42px;
     height: 42px;
   }
+
   .ww-launch-card {
     padding: 10px;
-  }
-}
-
-
-/* WeatherWise 360: mobile navigation visibility and stacking fix */
-@media (max-width: 700px) {
-  .sidebar.fixed {
-    display: flex !important;
-    position: fixed !important;
-    inset: 0 auto 0 0 !important;
-    width: min(300px, 85vw) !important;
-    height: 100vh;
-    height: 100dvh;
-    z-index: 2000 !important;
-    overflow-y: auto;
-    padding-bottom: max(20px, env(safe-area-inset-bottom));
   }
 }
