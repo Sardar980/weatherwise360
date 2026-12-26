@@ -234,7 +234,12 @@ export default function GlobeWeather() {
       if (activeTab !== "all" && activeTab !== "pakistan" && item.category !== activeTab) {
         return false;
       }
-      if (item.category === "dam" && damStatusFilter !== "All" && item.damStatus !== damStatusFilter) {
+      if (
+        activeTab === "dam" &&
+        item.category === "dam" &&
+        damStatusFilter !== "All" &&
+        item.damStatus !== damStatusFilter
+      ) {
         return false;
       }
       if (q) {

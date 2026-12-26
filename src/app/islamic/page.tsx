@@ -1097,14 +1097,14 @@ export default function IslamicCenterPage() {
             </div>
 
             {/* Active Adhan Carousel & Muezzin Dropdown Selector */}
-            <div className="mt-5 rounded-2xl border border-amber-300/30 bg-gradient-to-br from-amber-500/12 via-slate-900/90 to-slate-950/95 p-4 sm:p-5">
+            <div className="mt-5 overflow-hidden rounded-2xl border border-amber-300/30 bg-gradient-to-br from-amber-500/12 via-slate-900/90 to-slate-950/95 p-4 sm:p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
+                <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:flex-nowrap">
                   <button
                     type="button"
                     onClick={() => stepAdhan(-1)}
                     aria-label="Previous Adhan recording"
-                    className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/15 bg-white/[.06] text-white transition hover:border-amber-300 hover:bg-amber-400/20"
+                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/[.06] text-white transition hover:border-amber-300 hover:bg-amber-400/20"
                   >
                     <ChevronLeft size={18} />
                   </button>
@@ -1112,7 +1112,7 @@ export default function IslamicCenterPage() {
                     type="button"
                     onClick={() => stepAdhan(1)}
                     aria-label="Next Adhan recording"
-                    className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/15 bg-white/[.06] text-white transition hover:border-amber-300 hover:bg-amber-400/20"
+                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/[.06] text-white transition hover:border-amber-300 hover:bg-amber-400/20"
                   >
                     <ChevronRight size={18} />
                   </button>
@@ -1128,7 +1128,7 @@ export default function IslamicCenterPage() {
                         adhanAudioRef.current.currentTime = 0;
                       }
                     }}
-                    className="min-h-[40px] max-w-[260px] rounded-xl border border-white/15 bg-slate-950 px-3 text-xs font-semibold text-white outline-none focus:border-amber-400"
+                    className="min-h-[40px] w-full min-w-0 flex-1 rounded-xl border border-white/15 bg-slate-950 px-3 text-xs font-semibold text-white outline-none focus:border-amber-400 sm:w-auto sm:max-w-[260px]"
                   >
                     {ADHAN_LIBRARY.map((track, idx) => (
                       <option key={track.id} value={track.id}>
@@ -1190,11 +1190,11 @@ export default function IslamicCenterPage() {
               </div>
 
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
-                <div>
+                <div className="min-w-0">
                   <div className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
                     Currently Previewing · {activeAdhanTrack.region} · {activeAdhanTrack.type}
                   </div>
-                  <div className="mt-0.5 text-lg font-bold text-white">{activeAdhanTrack.title}</div>
+                  <div className="mt-0.5 break-words text-lg font-bold text-white">{activeAdhanTrack.title}</div>
                   <div className="text-xs text-slate-300">
                     {activeAdhanTrack.reciter} · {activeAdhanTrack.location}
                   </div>
@@ -1231,7 +1231,7 @@ export default function IslamicCenterPage() {
               {adhanNotice && <p className="mt-3 text-xs font-semibold text-emerald-200">{adhanNotice}</p>}
             </div>
 
-            <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-5 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {ADHAN_LIBRARY.map((track) => {
                 const selected = track.id === selectedAdhanId;
                 const isRegular = adhanPrefs.regularTrackId === track.id;
@@ -1249,7 +1249,7 @@ export default function IslamicCenterPage() {
                         adhanAudioRef.current.currentTime = 0;
                       }
                     }}
-                    className={`rounded-2xl border p-4 text-left transition ${
+                    className={`min-w-0 overflow-hidden rounded-2xl border p-4 text-left transition ${
                       selected
                         ? "border-amber-300/60 bg-amber-400/15"
                         : "border-white/10 bg-white/[.03] hover:bg-white/[.07]"
