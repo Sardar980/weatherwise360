@@ -71,6 +71,7 @@ export default function PrayerTimesWidget({ latitude, longitude, city, timezone 
   const [audioDuration, setAudioDuration] = useState(0);
   const [audioStatus, setAudioStatus] = useState("");
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
+  const [previewSlot, setPreviewSlot] = useState<"regularTrackId" | "fajrTrackId" | null>(null);
 
   // Browser Notification state
   const [notifPerm, setNotifPerm] = useState<NotificationPermState>("default");
@@ -366,10 +367,61 @@ export default function PrayerTimesWidget({ latitude, longitude, city, timezone 
   };
 
   const selectedMethod = CALCULATION_METHODS.find((m) => m.id === prefs.method) || CALCULATION_METHODS[0];
-  const activeAdhanTrack = getAdhanTrackById(
-    status?.next.key === "Fajr" ? adhanSelection.fajrTrackId : adhanSelection.regularTrackId
-  );
+  const resolvedSlot: "regularTrackId" | "fajrTrackId" =
+    previewSlot ?? (status?.next.key === "Fajr" ? "fajrTrackId" : "regularTrackId");
+  const activeAdhanTrack = getAdhanTrackById(adhanSelection[resolvedSlot]);
   const activeAdhanSrc = activeAdhanTrack?.src || ADHAN_AUDIO_SRC;
+
+  // Ensure the HTMLAudioElement reloads whenever the active Adhan source switches.
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.pause();
+    audio.currentTime = 0;
+    audio.load();
+  }, [activeAdhanSrc]);
+
+  const previewSlotAudio = useCallback(
+    async (slot: "regularTrackId" | "fajrTrackId", trackId: string) => {
+      const target = getAdhanTrackById(trackId);
+      setPreviewSlot(slot);
+      const audio = audioRef.current;
+      if (!audio) return;
+      setAutoplayBlocked(false);
+      setAudioStatus("");
+      const isSameAndPlaying = isPlaying && audio.getAttribute("src") === target.src;
+      if (isSameAndPlaying) {
+        audio.pause();
+        setIsPlaying(false);
+        return;
+      }
+      audio.pause();
+      audio.src = target.src;
+      audio.currentTime = 0;
+      audio.load();
+      audio.volume = prefs.muted ? 0 : prefs.volume;
+      audio.muted = prefs.muted;
+      try {
+        await audio.play();
+        setIsPlaying(true);
+        setAudioStatus(
+          `Playing ${slot === "fajrTrackId" ? "Fajr" : "Regular"} Adhan: ${target.title}.`
+        );
+      } catch (err) {
+        setIsPlaying(false);
+        const isAutoplayError =
+          err instanceof DOMException &&
+          (err.name === "NotAllowedError" || err.name === "AbortError");
+        if (isAutoplayError) {
+          setAutoplayBlocked(true);
+          setAudioStatus("Browser blocked automatic Adhan playback. Tap Play Adhan above to listen.");
+        } else {
+          setAudioStatus("Unable to play Adhan audio right now. Please try again.");
+        }
+      }
+    },
+    [isPlaying, prefs.muted, prefs.volume]
+  );
 
   return (
     <section
@@ -380,6 +432,8 @@ export default function PrayerTimesWidget({ latitude, longitude, city, timezone 
       <audio
         ref={audioRef}
         src={activeAdhanSrc}
+        data-active-track={activeAdhanTrack.id}
+        data-active-slot={resolvedSlot}
         preload="metadata"
         onLoadedMetadata={(e) => setAudioDuration(e.currentTarget.duration || 0)}
         onTimeUpdate={(e) => setAudioCurrentTime(e.currentTarget.currentTime || 0)}
@@ -517,6 +571,10 @@ export default function PrayerTimesWidget({ latitude, longitude, city, timezone 
               <span>{isPlaying ? "Pause Adhan" : "Play Adhan"}</span>
             </button>
 
+            <span className="max-w-[210px] truncate rounded-lg border border-white/10 bg-white/[.04] px-2.5 py-1 text-[11px] font-medium text-amber-100/90">
+              {resolvedSlot === "fajrTrackId" ? "Fajr" : "Regular"}: {activeAdhanTrack.title}
+            </span>
+
             <button
               type="button"
               onClick={() => updatePrefs((prev) => ({ ...prev, muted: !prev.muted }))}
@@ -599,34 +657,41 @@ export default function PrayerTimesWidget({ latitude, longitude, city, timezone 
             [
               {
                 slot: "regularTrackId" as const,
+                shortName: "Regular",
                 label: "Regular Prayer Adhan (Dhuhr · Asr · Maghrib · Isha)",
                 accent: "text-emerald-200",
-                border: "border-emerald-400/25",
+                border: "border-emerald-400/35 bg-emerald-500/[.06]",
+                arrowClass:
+                  "border-emerald-300/75 bg-emerald-500/25 text-white hover:border-emerald-200 hover:bg-emerald-400/40",
+                testPrefix: "home-adhan-regular",
               },
               {
                 slot: "fajrTrackId" as const,
+                shortName: "Fajr",
                 label: "Fajr Adhan Selection",
                 accent: "text-amber-200",
-                border: "border-amber-300/25",
+                border: "border-amber-300/35 bg-amber-500/[.06]",
+                arrowClass:
+                  "border-amber-300/75 bg-amber-500/25 text-white hover:border-amber-200 hover:bg-amber-400/40",
+                testPrefix: "home-adhan-fajr",
               },
             ] as const
-          ).map(({ slot, label, accent, border }) => {
+          ).map(({ slot, shortName, label, accent, border, arrowClass, testPrefix }) => {
             const currentId = adhanSelection[slot];
             const currentIdx = Math.max(
               0,
               ADHAN_LIBRARY.findIndex((t) => t.id === currentId)
             );
+            const currentTrack = ADHAN_LIBRARY[currentIdx] || ADHAN_LIBRARY[0];
+            const isThisSlotActive = resolvedSlot === slot && isPlaying;
             const stepSlot = (delta: number) => {
               const nextTrack =
                 ADHAN_LIBRARY[(currentIdx + delta + ADHAN_LIBRARY.length) % ADHAN_LIBRARY.length];
               const nextPrefs: AdhanSelectionPrefs = { ...adhanSelection, [slot]: nextTrack.id };
+              setPreviewSlot(slot);
               setAdhanSelection(nextPrefs);
               saveAdhanPrefs(nextPrefs);
-              if (audioRef.current) {
-                audioRef.current.pause();
-                audioRef.current.currentTime = 0;
-                setIsPlaying(false);
-              }
+              setIsPlaying(false);
               setAudioStatus(
                 slot === "fajrTrackId"
                   ? `Fajr Adhan set to ${nextTrack.title}.`
@@ -636,13 +701,10 @@ export default function PrayerTimesWidget({ latitude, longitude, city, timezone 
             const chooseSlot = (trackId: string) => {
               const nextTrack = getAdhanTrackById(trackId);
               const nextPrefs: AdhanSelectionPrefs = { ...adhanSelection, [slot]: nextTrack.id };
+              setPreviewSlot(slot);
               setAdhanSelection(nextPrefs);
               saveAdhanPrefs(nextPrefs);
-              if (audioRef.current) {
-                audioRef.current.pause();
-                audioRef.current.currentTime = 0;
-                setIsPlaying(false);
-              }
+              setIsPlaying(false);
               setAudioStatus(
                 slot === "fajrTrackId"
                   ? `Fajr Adhan set to ${nextTrack.title}.`
@@ -653,25 +715,32 @@ export default function PrayerTimesWidget({ latitude, longitude, city, timezone 
             return (
               <div
                 key={slot}
-                className={`min-w-0 rounded-xl border ${border} bg-white/[.03] p-2.5`}
+                className={`min-w-0 rounded-xl border ${border} p-2.5`}
               >
-                <div className={`mb-1.5 text-[10px] font-bold uppercase tracking-wider ${accent}`}>
-                  {label}
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <span className={`text-[10px] font-bold uppercase tracking-wider ${accent}`}>
+                    {label}
+                  </span>
+                  <span className="shrink-0 rounded-full border border-white/15 bg-black/30 px-2 py-0.5 text-[10px] font-bold tabular-nums text-slate-200">
+                    {currentIdx + 1} / {ADHAN_LIBRARY.length}
+                  </span>
                 </div>
                 <div className="flex min-w-0 items-center gap-1.5">
                   <button
                     type="button"
+                    data-testid={`${testPrefix}-prev`}
                     onClick={() => stepSlot(-1)}
-                    aria-label={`Previous ${slot === "fajrTrackId" ? "Fajr" : "Regular"} Adhan`}
-                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/[.06] text-white transition hover:border-amber-300 hover:bg-amber-400/20"
+                    aria-label={`Previous ${shortName} Adhan`}
+                    title={`Previous ${shortName} Adhan`}
+                    className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border shadow-sm transition active:scale-95 ${arrowClass}`}
                   >
-                    <ChevronLeft size={16} />
+                    <ChevronLeft size={18} strokeWidth={2.6} />
                   </button>
                   <select
                     aria-label={label}
                     value={currentId}
                     onChange={(e) => chooseSlot(e.target.value)}
-                    className="h-9 min-w-0 flex-1 rounded-lg border border-white/15 bg-[#0a1526] px-2.5 text-xs font-semibold text-white outline-none focus:border-amber-400"
+                    className="h-9 min-w-0 flex-1 rounded-lg border border-white/20 bg-[#0a1526] px-2 text-xs font-semibold text-white outline-none focus:border-amber-400"
                   >
                     {ADHAN_LIBRARY.map((track, idx) => (
                       <option key={track.id} value={track.id}>
@@ -681,11 +750,22 @@ export default function PrayerTimesWidget({ latitude, longitude, city, timezone 
                   </select>
                   <button
                     type="button"
+                    data-testid={`${testPrefix}-next`}
                     onClick={() => stepSlot(1)}
-                    aria-label={`Next ${slot === "fajrTrackId" ? "Fajr" : "Regular"} Adhan`}
-                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/[.06] text-white transition hover:border-amber-300 hover:bg-amber-400/20"
+                    aria-label={`Next ${shortName} Adhan`}
+                    title={`Next ${shortName} Adhan`}
+                    className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border shadow-sm transition active:scale-95 ${arrowClass}`}
                   >
-                    <ChevronRight size={16} />
+                    <ChevronRight size={18} strokeWidth={2.6} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void previewSlotAudio(slot, currentTrack.id)}
+                    aria-label={`${isThisSlotActive ? "Pause" : "Preview"} ${shortName} Adhan`}
+                    title={`${isThisSlotActive ? "Pause" : "Preview"} ${shortName} Adhan`}
+                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/20 bg-white/10 text-amber-200 transition hover:bg-amber-400/25 active:scale-95"
+                  >
+                    {isThisSlotActive ? <Pause size={14} /> : <Play size={14} />}
                   </button>
                 </div>
               </div>
@@ -812,7 +892,7 @@ export default function PrayerTimesWidget({ latitude, longitude, city, timezone 
         <div className="mt-3 flex items-start gap-2 text-[11px] leading-5 text-slate-400">
           <Info size={14} className="mt-0.5 shrink-0 text-amber-300/80" />
           <p>
-            Browser reminders and Adhan playback operate while WeatherWise 360 is open in your browser; web browsers do not guarantee background alarms after the tab or browser is closed. Adhan audio: CC0 1.0 Public Domain (Wikimedia Commons).
+            Browser reminders and Adhan playback operate while WeatherWise 360 is open in your browser; web browsers do not guarantee background alarms after the tab or browser is closed. Adhan audio: 12 verified CC0 / Public Domain recordings (Wikimedia Commons &amp; Internet Archive).
           </p>
         </div>
       </div>

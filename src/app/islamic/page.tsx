@@ -439,6 +439,16 @@ export default function IslamicCenterPage() {
     audio.muted = adhanMuted;
   }, [adhanMuted, adhanVolume]);
 
+  // Reload Adhan audio element whenever selected track changes so playback uses the exact new file
+  const selectedTrackSrc = getAdhanTrackById(selectedAdhanId).src;
+  useEffect(() => {
+    const audio = adhanAudioRef.current;
+    if (!audio) return;
+    audio.pause();
+    audio.currentTime = 0;
+    audio.load();
+  }, [selectedTrackSrc]);
+
   const playAyahAtIndex = useCallback(
     async (index: number) => {
       const target = ayahs[index];
@@ -1095,22 +1105,32 @@ export default function IslamicCenterPage() {
                   {
                     slot: "regularTrackId" as const,
                     label: "Regular Prayer Adhan (Dhuhr · Asr · Maghrib · Isha)",
+                    shortName: "Regular",
                     badgeColor: "text-emerald-200",
-                    borderColor: "border-emerald-400/30 bg-emerald-500/[.07]",
+                    borderColor: "border-emerald-400/35 bg-emerald-500/[.08]",
+                    arrowClass:
+                      "border-emerald-300/75 bg-emerald-500/25 text-white hover:border-emerald-200 hover:bg-emerald-400/40",
+                    testPrefix: "islamic-adhan-regular",
                   },
                   {
                     slot: "fajrTrackId" as const,
                     label: "Fajr Adhan",
+                    shortName: "Fajr",
                     badgeColor: "text-amber-200",
-                    borderColor: "border-amber-300/30 bg-amber-500/[.07]",
+                    borderColor: "border-amber-300/35 bg-amber-500/[.08]",
+                    arrowClass:
+                      "border-amber-300/75 bg-amber-500/25 text-white hover:border-amber-200 hover:bg-amber-400/40",
+                    testPrefix: "islamic-adhan-fajr",
                   },
                 ] as const
-              ).map(({ slot, label, badgeColor, borderColor }) => {
+              ).map(({ slot, label, shortName, badgeColor, borderColor, arrowClass, testPrefix }) => {
                 const currentTrackId = adhanPrefs[slot];
                 const currentIdx = Math.max(
                   0,
                   ADHAN_LIBRARY.findIndex((t) => t.id === currentTrackId)
                 );
+                const currentTrack = ADHAN_LIBRARY[currentIdx] || ADHAN_LIBRARY[0];
+                const isThisSlotPlaying = adhanPlaying && selectedAdhanId === currentTrack.id;
                 const stepSlot = (delta: number) => {
                   const nextTrack =
                     ADHAN_LIBRARY[
@@ -1119,24 +1139,50 @@ export default function IslamicCenterPage() {
                   updateSavedAdhan(slot, nextTrack.id);
                   setSelectedAdhanId(nextTrack.id);
                   setAdhanPlaying(false);
-                  if (adhanAudioRef.current) {
-                    adhanAudioRef.current.pause();
-                    adhanAudioRef.current.currentTime = 0;
+                };
+                const previewThisSlot = async () => {
+                  const audio = adhanAudioRef.current;
+                  if (!audio) return;
+                  if (isThisSlotPlaying) {
+                    audio.pause();
+                    setAdhanPlaying(false);
+                    return;
+                  }
+                  setSelectedAdhanId(currentTrack.id);
+                  audio.pause();
+                  audio.src = currentTrack.src;
+                  audio.currentTime = 0;
+                  audio.load();
+                  audio.volume = adhanMuted ? 0 : adhanVolume;
+                  audio.muted = adhanMuted;
+                  try {
+                    await audio.play();
+                    setAdhanPlaying(true);
+                    setAdhanNotice(`Playing ${shortName} Adhan: ${currentTrack.title}`);
+                  } catch {
+                    setAdhanNotice("Tap Preview again to start audio in this browser.");
                   }
                 };
                 return (
                   <div key={slot} className={`min-w-0 rounded-2xl border p-3.5 ${borderColor}`}>
-                    <div className={`mb-2 text-[11px] font-bold uppercase tracking-wider ${badgeColor}`}>
-                      {label}
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <span className={`text-[11px] font-bold uppercase tracking-wider ${badgeColor}`}>
+                        {label}
+                      </span>
+                      <span className="shrink-0 rounded-full border border-white/15 bg-black/30 px-2 py-0.5 text-[10px] font-bold tabular-nums text-slate-200">
+                        {currentIdx + 1} / {ADHAN_LIBRARY.length}
+                      </span>
                     </div>
-                    <div className="flex min-w-0 items-center gap-2">
+                    <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
                       <button
                         type="button"
+                        data-testid={`${testPrefix}-prev`}
                         onClick={() => stepSlot(-1)}
-                        aria-label={`Previous ${slot === "fajrTrackId" ? "Fajr" : "Regular"} Adhan`}
-                        className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-slate-950/80 text-white transition hover:border-amber-300 hover:bg-amber-400/20"
+                        aria-label={`Previous ${shortName} Adhan`}
+                        title={`Previous ${shortName} Adhan`}
+                        className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border shadow-sm transition active:scale-95 ${arrowClass}`}
                       >
-                        <ChevronLeft size={17} />
+                        <ChevronLeft size={19} strokeWidth={2.6} />
                       </button>
                       <select
                         aria-label={label}
@@ -1145,12 +1191,8 @@ export default function IslamicCenterPage() {
                           updateSavedAdhan(slot, e.target.value);
                           setSelectedAdhanId(e.target.value);
                           setAdhanPlaying(false);
-                          if (adhanAudioRef.current) {
-                            adhanAudioRef.current.pause();
-                            adhanAudioRef.current.currentTime = 0;
-                          }
                         }}
-                        className="min-h-[40px] min-w-0 flex-1 rounded-xl border border-white/15 bg-slate-950 px-3 text-xs font-semibold text-white outline-none focus:border-amber-400"
+                        className="min-h-[40px] min-w-0 flex-1 rounded-xl border border-white/20 bg-slate-950 px-2.5 text-xs font-semibold text-white outline-none focus:border-amber-400"
                       >
                         {ADHAN_LIBRARY.map((track, idx) => (
                           <option key={track.id} value={track.id}>
@@ -1160,11 +1202,22 @@ export default function IslamicCenterPage() {
                       </select>
                       <button
                         type="button"
+                        data-testid={`${testPrefix}-next`}
                         onClick={() => stepSlot(1)}
-                        aria-label={`Next ${slot === "fajrTrackId" ? "Fajr" : "Regular"} Adhan`}
-                        className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-slate-950/80 text-white transition hover:border-amber-300 hover:bg-amber-400/20"
+                        aria-label={`Next ${shortName} Adhan`}
+                        title={`Next ${shortName} Adhan`}
+                        className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border shadow-sm transition active:scale-95 ${arrowClass}`}
                       >
-                        <ChevronRight size={17} />
+                        <ChevronRight size={19} strokeWidth={2.6} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void previewThisSlot()}
+                        aria-label={`${isThisSlotPlaying ? "Pause" : "Preview"} ${shortName} Adhan`}
+                        title={`${isThisSlotPlaying ? "Pause" : "Preview"} ${shortName} Adhan`}
+                        className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/20 bg-white/10 text-amber-200 transition hover:bg-amber-400/25 active:scale-95"
+                      >
+                        {isThisSlotPlaying ? <Pause size={15} /> : <Play size={15} />}
                       </button>
                     </div>
                   </div>
@@ -1180,17 +1233,17 @@ export default function IslamicCenterPage() {
                     type="button"
                     onClick={() => stepAdhan(-1)}
                     aria-label="Previous Adhan recording"
-                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/[.06] text-white transition hover:border-amber-300 hover:bg-amber-400/20"
+                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-300/70 bg-amber-500/25 text-white shadow-sm transition hover:border-amber-200 hover:bg-amber-400/40 active:scale-95"
                   >
-                    <ChevronLeft size={18} />
+                    <ChevronLeft size={19} strokeWidth={2.6} />
                   </button>
                   <button
                     type="button"
                     onClick={() => stepAdhan(1)}
                     aria-label="Next Adhan recording"
-                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/[.06] text-white transition hover:border-amber-300 hover:bg-amber-400/20"
+                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-300/70 bg-amber-500/25 text-white shadow-sm transition hover:border-amber-200 hover:bg-amber-400/40 active:scale-95"
                   >
-                    <ChevronRight size={18} />
+                    <ChevronRight size={19} strokeWidth={2.6} />
                   </button>
                   <select
                     aria-label="Select Muezzin recording"
@@ -1199,12 +1252,8 @@ export default function IslamicCenterPage() {
                       setSelectedAdhanId(e.target.value);
                       setAdhanPlaying(false);
                       setAdhanNotice("");
-                      if (adhanAudioRef.current) {
-                        adhanAudioRef.current.pause();
-                        adhanAudioRef.current.currentTime = 0;
-                      }
                     }}
-                    className="min-h-[40px] w-full min-w-0 flex-1 rounded-xl border border-white/15 bg-slate-950 px-3 text-xs font-semibold text-white outline-none focus:border-amber-400 sm:w-auto sm:max-w-[260px]"
+                    className="min-h-[40px] w-full min-w-0 flex-1 rounded-xl border border-white/20 bg-slate-950 px-3 text-xs font-semibold text-white outline-none focus:border-amber-400 sm:w-auto sm:max-w-[260px]"
                   >
                     {ADHAN_LIBRARY.map((track, idx) => (
                       <option key={track.id} value={track.id}>

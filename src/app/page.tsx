@@ -42,6 +42,7 @@ import CitySearch from "@/components/CitySearch";
 import NotificationOverlay, { WeatherNotificationItem } from "@/components/NotificationOverlay";
 import HomeQuickIntelligenceStrip from "@/components/HomeQuickIntelligenceStrip";
 import CinematicIntroModal from "@/components/CinematicIntroModal";
+import InstallAppBanner from "@/components/InstallAppBanner";
 import { recordGamificationEvent } from "@/lib/gamification";
 import {
   AreaChart,
@@ -1893,6 +1894,8 @@ export default function Home() {
               )}
             </>
           ) : null}
+
+          <InstallAppBanner variant="banner" />
 
           <footer className="ww-creator-footer">
             <div className="ww-creator-divider">

@@ -34,6 +34,7 @@ import {
   getLevelProgress,
   loadGamificationState,
 } from "@/lib/gamification";
+import InstallAppBanner from "@/components/InstallAppBanner";
 
 type NavItem = {
   label: string;
@@ -260,6 +261,7 @@ export default function AppSidebar({
       </div>
 
       <div className="mt-auto pt-6">
+        <InstallAppBanner variant="sidebar" />
         <div className="rounded-2xl border border-blue-400/15 bg-gradient-to-br from-blue-500/10 to-indigo-500/5 p-3.5">
           <div className="mb-1.5 flex items-center gap-2 text-xs font-semibold text-blue-200">
             <Sparkles size={15} /> Weather Intelligence
