@@ -15,6 +15,7 @@ import {
 import AppShell from "@/components/AppShell";
 import {
   DEFAULT_WALLPAPER_SETTINGS,
+  WALLPAPER_CATEGORIES,
   WALLPAPER_SCENES,
   WALLPAPER_SYNC_EVENT,
   WallpaperCategory,
@@ -22,15 +23,6 @@ import {
   loadWallpaperSettings,
   saveWallpaperSettings,
 } from "@/lib/wallpapers";
-
-const CATEGORIES: { id: WallpaperCategory; label: string }[] = [
-  { id: "all", label: "All Scenes" },
-  { id: "sunny", label: "Sunny & Golden" },
-  { id: "rain", label: "Rain & Storm" },
-  { id: "snow", label: "Snow & Alpine" },
-  { id: "ocean", label: "Ocean & Nature" },
-  { id: "night", label: "Night & Aurora" },
-];
 
 export default function WallpapersPage() {
   const [settings, setSettings] = useState<WallpaperSettings>(DEFAULT_WALLPAPER_SETTINGS);
@@ -290,7 +282,7 @@ export default function WallpapersPage() {
         {/* Filter & Search Bar */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-wrap gap-1.5">
-            {CATEGORIES.map((cat) => (
+            {WALLPAPER_CATEGORIES.map((cat) => (
               <button
                 key={cat.id}
                 type="button"

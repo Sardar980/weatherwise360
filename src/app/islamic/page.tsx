@@ -1,17 +1,22 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
   BookOpen,
+  ChevronLeft,
+  ChevronRight,
   Compass,
   Heart,
   LoaderCircle,
   MapPin,
+  Maximize2,
   MoonStar,
   Navigation,
   Pause,
   Play,
+  Repeat,
   RotateCcw,
   Search,
   Sparkles,
@@ -23,6 +28,7 @@ import {
   SkipBack,
   SkipForward,
   CalendarDays,
+  X,
 } from "lucide-react";
 import AppShell from "@/components/AppShell";
 import PrayerTimesWidget from "@/components/PrayerTimesWidget";
@@ -39,9 +45,14 @@ import {
 import {
   ADHAN_LIBRARY,
   AUTHENTIC_DUAS,
+  DEFAULT_ADHAN_PREFS,
   QURAN_RECITERS,
   TASBEEH_PRESETS,
+  AdhanSelectionPrefs,
   computeQibla,
+  getAdhanTrackById,
+  loadAdhanPrefs,
+  saveAdhanPrefs,
 } from "@/lib/islamic";
 import { getDatePartsInTimezone, normalizePrayerTime } from "@/lib/prayer";
 
@@ -77,6 +88,7 @@ type MosqueResult = {
 
 const TASBEEH_STORAGE_KEY = "ww360-tasbeeh-v1";
 const QURAN_BOOKMARK_KEY = "ww360-quran-bookmark-v1";
+const PRAYER_TRACKER_KEY = "ww360-prayer-tracker-v1";
 
 type DeviceOrientationWithWebkit = DeviceOrientationEvent & {
   webkitCompassHeading?: number;
@@ -96,8 +108,10 @@ export default function IslamicCenterPage() {
   const [quranMode, setQuranMode] = useState<"surah" | "juz">("surah");
   const [surahs, setSurahs] = useState<SurahSummary[]>([]);
   const [surahSearch, setSurahSearch] = useState("");
+  const [ayahSearch, setAyahSearch] = useState("");
   const [selectedSurah, setSelectedSurah] = useState(1);
   const [selectedJuz, setSelectedJuz] = useState(1);
+  const [lastBookmark, setLastBookmark] = useState<{ surah: number; ayah?: number } | null>(null);
   const [reciter, setReciter] = useState(QURAN_RECITERS[0].id);
   const [showEnglish, setShowEnglish] = useState(true);
   const [showUrdu, setShowUrdu] = useState(true);
@@ -107,17 +121,25 @@ export default function IslamicCenterPage() {
   const [playingAyahIdx, setPlayingAyahIdx] = useState<number | null>(null);
   const [quranMuted, setQuranMuted] = useState(false);
   const [quranVolume, setQuranVolume] = useState(0.85);
+  const [playbackSpeed, setPlaybackSpeed] = useState(1);
+  const [repeatAyah, setRepeatAyah] = useState(false);
   const quranAudioRef = useRef<HTMLAudioElement | null>(null);
 
-  // Adhan Library state
+  // Adhan Library state (12 verified Public Domain / CC0 tracks + Fajr/Regular saved preferences)
   const [selectedAdhanId, setSelectedAdhanId] = useState(ADHAN_LIBRARY[0].id);
+  const [adhanPrefs, setAdhanPrefs] = useState<AdhanSelectionPrefs>(DEFAULT_ADHAN_PREFS);
   const [adhanPlaying, setAdhanPlaying] = useState(false);
   const [adhanVolume, setAdhanVolume] = useState(0.85);
   const [adhanMuted, setAdhanMuted] = useState(false);
   const [adhanNotice, setAdhanNotice] = useState("");
   const adhanAudioRef = useRef<HTMLAudioElement | null>(null);
 
-  // Qibla Compass state
+  // Daily 5-Prayer Tracker (persisted by date)
+  const [todayDateKey, setTodayDateKey] = useState("");
+  const [completedPrayers, setCompletedPrayers] = useState<Record<string, boolean>>({});
+
+  // Qibla Compass state (inline + full-screen)
+  const [qiblaFullscreen, setQiblaFullscreen] = useState(false);
   const [deviceHeading, setDeviceHeading] = useState<number | null>(null);
   const [compassStatus, setCompassStatus] = useState(
     "On mobile phones, tap Enable Live Compass to rotate with your device's magnetometer."
@@ -146,10 +168,27 @@ export default function IslamicCenterPage() {
   const [mosquesError, setMosquesError] = useState("");
   const [mosquesQueried, setMosquesQueried] = useState(false);
 
-  // Hydrate location, Tasbeeh state, and Quran bookmark
+  // Hydrate location, URL tab/fullscreen params, Adhan prefs, Prayer tracker, Tasbeeh, and Quran bookmark
   useEffect(() => {
     const raf = window.requestAnimationFrame(() => {
       setLocation(getInitialPageLocation());
+      const loadedAdhan = loadAdhanPrefs();
+      setAdhanPrefs(loadedAdhan);
+      setSelectedAdhanId(loadedAdhan.regularTrackId);
+
+      // Handle deep-link ?tab=qibla&fullscreen=1 from Home Qibla widget
+      const params = new URLSearchParams(window.location.search);
+      const qTab = params.get("tab") as IslamicTab | null;
+      if (qTab && ["quran", "adhan", "qibla", "tasbeeh", "duas", "mosques"].includes(qTab)) {
+        setTab(qTab);
+      }
+      if (params.get("fullscreen") === "1" && qTab === "qibla") {
+        setQiblaFullscreen(true);
+      }
+
+      const isoToday = new Date().toISOString().slice(0, 10);
+      setTodayDateKey(isoToday);
+
       try {
         const savedTasbeeh = JSON.parse(localStorage.getItem(TASBEEH_STORAGE_KEY) || "{}");
         if (typeof savedTasbeeh.count === "number") setTasbeehCount(savedTasbeeh.count);
@@ -160,6 +199,12 @@ export default function IslamicCenterPage() {
         const savedBookmark = JSON.parse(localStorage.getItem(QURAN_BOOKMARK_KEY) || "{}");
         if (typeof savedBookmark.surah === "number" && savedBookmark.surah >= 1 && savedBookmark.surah <= 114) {
           setSelectedSurah(savedBookmark.surah);
+          setLastBookmark({ surah: savedBookmark.surah, ayah: savedBookmark.ayah });
+        }
+
+        const savedTracker = JSON.parse(localStorage.getItem(PRAYER_TRACKER_KEY) || "{}");
+        if (savedTracker.date === isoToday && savedTracker.prayers) {
+          setCompletedPrayers(savedTracker.prayers);
         }
       } catch {
         // Ignore storage errors
@@ -176,6 +221,51 @@ export default function IslamicCenterPage() {
       window.removeEventListener(LOCATION_CHANGE_EVENT, onLocChange);
     };
   }, []);
+
+  useEffect(() => {
+    if (quranAudioRef.current) {
+      quranAudioRef.current.playbackRate = playbackSpeed;
+    }
+  }, [playbackSpeed, playingAyahIdx]);
+
+  const togglePrayerLogged = (prayerName: string) => {
+    setCompletedPrayers((prev) => {
+      const next = { ...prev, [prayerName]: !prev[prayerName] };
+      try {
+        localStorage.setItem(
+          PRAYER_TRACKER_KEY,
+          JSON.stringify({ date: todayDateKey || "today", prayers: next })
+        );
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
+
+  const stepAdhan = (delta: number) => {
+    const idx = ADHAN_LIBRARY.findIndex((t) => t.id === selectedAdhanId);
+    const nextIdx = (idx + delta + ADHAN_LIBRARY.length) % ADHAN_LIBRARY.length;
+    setSelectedAdhanId(ADHAN_LIBRARY[nextIdx].id);
+    setAdhanPlaying(false);
+    setAdhanNotice("");
+    if (adhanAudioRef.current) {
+      adhanAudioRef.current.pause();
+      adhanAudioRef.current.currentTime = 0;
+    }
+  };
+
+  const updateSavedAdhan = (slot: "regularTrackId" | "fajrTrackId", trackId: string) => {
+    const next: AdhanSelectionPrefs = { ...adhanPrefs, [slot]: trackId };
+    setAdhanPrefs(next);
+    saveAdhanPrefs(next);
+    const track = getAdhanTrackById(trackId);
+    setAdhanNotice(
+      slot === "fajrTrackId"
+        ? `Saved "${track.title}" as your Fajr Adhan.`
+        : `Saved "${track.title}" as your Regular Prayers Adhan.`
+    );
+  };
 
   // Load full list of 114 Surahs once from AlQuran.cloud
   useEffect(() => {
@@ -590,10 +680,14 @@ export default function IslamicCenterPage() {
       <audio
         ref={quranAudioRef}
         onEnded={() => {
-          if (playingAyahIdx !== null && playingAyahIdx + 1 < ayahs.length) {
-            void playAyahAtIndex(playingAyahIdx + 1);
-          } else {
-            setPlayingAyahIdx(null);
+          if (playingAyahIdx !== null) {
+            if (repeatAyah) {
+              void playAyahAtIndex(playingAyahIdx);
+            } else if (playingAyahIdx + 1 < ayahs.length) {
+              void playAyahAtIndex(playingAyahIdx + 1);
+            } else {
+              setPlayingAyahIdx(null);
+            }
           }
         }}
         onPause={() => {
@@ -621,7 +715,7 @@ export default function IslamicCenterPage() {
         {(
           [
             ["quran", "Quran (114 Surahs & 30 Juz)", BookOpen],
-            ["adhan", "Adhan Library & Prayer", MoonStar],
+            ["adhan", `Adhan Library (${ADHAN_LIBRARY.length}) & Prayer`, MoonStar],
             ["qibla", "Qibla Compass", Compass],
             ["tasbeeh", "Digital Tasbeeh", Sparkles],
             ["duas", "Duas, Azkar & Ramadan", Heart],
@@ -634,7 +728,7 @@ export default function IslamicCenterPage() {
             role="tab"
             aria-selected={tab === key}
             onClick={() => setTab(key)}
-            className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition ${
+            className={`inline-flex min-h-[40px] items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
               tab === key
                 ? "border-amber-300/60 bg-amber-400/20 text-white"
                 : "border-white/10 bg-white/[.04] text-slate-300 hover:bg-white/10"
@@ -651,6 +745,20 @@ export default function IslamicCenterPage() {
         <div className="grid gap-5 lg:grid-cols-[310px_1fr]">
           {/* Left Surah / Juz Selector */}
           <aside className="ww-glass-card flex flex-col p-4 lg:max-h-[780px]">
+            {lastBookmark && lastBookmark.surah !== selectedSurah && (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuranMode("surah");
+                  setSelectedSurah(lastBookmark.surah);
+                }}
+                className="mb-3 flex items-center justify-between rounded-xl border border-emerald-400/35 bg-emerald-500/15 px-3 py-2 text-left text-[11px] font-semibold text-emerald-100 hover:bg-emerald-500/25"
+              >
+                <span>Continue Reading: Surah {lastBookmark.surah}</span>
+                <span>Resume →</span>
+              </button>
+            )}
+
             <div className="mb-3 grid grid-cols-2 gap-1.5 rounded-xl bg-white/[.04] p-1">
               <button
                 type="button"
@@ -760,17 +868,17 @@ export default function IslamicCenterPage() {
               )}
             </div>
 
-            {/* Audio Recitation & Translation Toggles */}
+            {/* Audio Recitation, Speed, Repeat & Translation Toggles */}
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300/20 bg-black/25 p-3">
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={toggleQuranPlay}
                   disabled={ayahs.length === 0}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300/40 bg-amber-500/20 px-3 py-2 text-xs font-bold text-amber-100 hover:bg-amber-500/30 disabled:opacity-50"
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-amber-300/40 bg-amber-500/20 px-3 py-1.5 text-xs font-bold text-amber-100 hover:bg-amber-500/30 disabled:opacity-50"
                 >
                   {playingAyahIdx !== null ? <Pause size={14} /> : <Play size={14} />}
-                  <span>{playingAyahIdx !== null ? "Pause Recitation" : "Play Recitation"}</span>
+                  <span>{playingAyahIdx !== null ? "Pause" : "Play"}</span>
                 </button>
                 <button
                   type="button"
@@ -779,7 +887,7 @@ export default function IslamicCenterPage() {
                   }
                   disabled={ayahs.length === 0}
                   aria-label="Previous Ayah"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-white/[.05] text-slate-200 hover:bg-white/15"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-white/[.05] text-slate-200 hover:bg-white/15"
                 >
                   <SkipBack size={14} />
                 </button>
@@ -790,15 +898,38 @@ export default function IslamicCenterPage() {
                   }
                   disabled={ayahs.length === 0}
                   aria-label="Next Ayah"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-white/[.05] text-slate-200 hover:bg-white/15"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-white/[.05] text-slate-200 hover:bg-white/15"
                 >
                   <SkipForward size={14} />
                 </button>
                 <button
                   type="button"
+                  onClick={() => setRepeatAyah((r) => !r)}
+                  aria-label="Toggle repeat Ayah"
+                  className={`inline-flex h-9 items-center gap-1 rounded-lg border px-2.5 text-[11px] font-bold transition ${
+                    repeatAyah
+                      ? "border-amber-300/55 bg-amber-400/20 text-amber-100"
+                      : "border-white/10 bg-white/[.05] text-slate-300 hover:bg-white/15"
+                  }`}
+                >
+                  <Repeat size={13} /> {repeatAyah ? "Repeat ON" : "Repeat"}
+                </button>
+                <select
+                  aria-label="Recitation playback speed"
+                  value={playbackSpeed}
+                  onChange={(e) => setPlaybackSpeed(Number(e.target.value))}
+                  className="h-9 rounded-lg border border-white/15 bg-slate-900 px-2 text-[11px] font-semibold text-white"
+                >
+                  <option value={0.75}>0.75x</option>
+                  <option value={1}>1.0x</option>
+                  <option value={1.25}>1.25x</option>
+                  <option value={1.5}>1.5x</option>
+                </select>
+                <button
+                  type="button"
                   onClick={() => setQuranMuted((m) => !m)}
                   aria-label={quranMuted ? "Unmute Quran audio" : "Mute Quran audio"}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-white/[.05] text-slate-200 hover:bg-white/15"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-white/[.05] text-slate-200 hover:bg-white/15"
                 >
                   {quranMuted ? <VolumeX size={14} /> : <Volume2 size={14} />}
                 </button>
@@ -823,7 +954,7 @@ export default function IslamicCenterPage() {
                   aria-label="Quran Reciter"
                   value={reciter}
                   onChange={(e) => setReciter(e.target.value)}
-                  className="rounded-lg border border-white/15 bg-slate-900 px-2.5 py-1.5 text-xs text-white"
+                  className="h-9 rounded-lg border border-white/15 bg-slate-900 px-2.5 text-xs text-white"
                 >
                   {QURAN_RECITERS.map((r) => (
                     <option key={r.id} value={r.id}>
@@ -831,7 +962,7 @@ export default function IslamicCenterPage() {
                     </option>
                   ))}
                 </select>
-                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/10 bg-white/[.04] px-2.5 py-1.5 text-slate-200">
+                <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-white/10 bg-white/[.04] px-2.5 text-slate-200">
                   <input
                     type="checkbox"
                     checked={showEnglish}
@@ -840,7 +971,7 @@ export default function IslamicCenterPage() {
                   />
                   EN
                 </label>
-                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/10 bg-white/[.04] px-2.5 py-1.5 text-slate-200">
+                <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-white/10 bg-white/[.04] px-2.5 text-slate-200">
                   <input
                     type="checkbox"
                     checked={showUrdu}
@@ -850,6 +981,22 @@ export default function IslamicCenterPage() {
                   اردو
                 </label>
               </div>
+            </div>
+
+            {/* Ayah Search within loaded Surah/Juz */}
+            <div className="relative mt-3">
+              <Search
+                size={14}
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+              />
+              <input
+                type="search"
+                value={ayahSearch}
+                onChange={(e) => setAyahSearch(e.target.value)}
+                placeholder="Search Ayah text (Arabic, English, Urdu, or Ayah number)..."
+                aria-label="Search Ayahs"
+                className="min-h-[38px] w-full rounded-xl border border-white/10 bg-slate-900/75 pl-9 pr-3 text-xs text-white outline-none focus:border-amber-400"
+              />
             </div>
 
             {quranLoading ? (
@@ -863,51 +1010,63 @@ export default function IslamicCenterPage() {
               </div>
             ) : (
               <div className="mt-4 max-h-[600px] space-y-3 overflow-y-auto pr-1">
-                {ayahs.map((ayah, idx) => {
-                  const isCurrent = playingAyahIdx === idx;
-                  return (
-                    <article
-                      key={ayah.number}
-                      className={`rounded-2xl border p-4 transition ${
-                        isCurrent
-                          ? "border-amber-300/60 bg-amber-400/15"
-                          : "border-white/[.08] bg-white/[.03]"
-                      }`}
-                    >
-                      <div className="mb-3 flex items-center justify-between gap-2">
-                        <span className="rounded-lg bg-amber-400/15 px-2.5 py-1 text-[11px] font-bold text-amber-200">
-                          {ayah.surahName ? `${ayah.surahName} · ` : ""}Ayah {ayah.numberInSurah}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => void playAyahAtIndex(idx)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[.05] px-2.5 py-1 text-[11px] text-slate-200 hover:bg-amber-500/20"
-                        >
-                          <Play size={11} /> {isCurrent ? "Playing" : "Listen"}
-                        </button>
-                      </div>
-                      <p
-                        dir="rtl"
-                        lang="ar"
-                        className="text-right text-2xl leading-[2.3] text-white sm:text-3xl"
+                {ayahs
+                  .map((ayah, idx) => ({ ayah, idx }))
+                  .filter(({ ayah }) => {
+                    const q = ayahSearch.trim().toLowerCase();
+                    if (!q) return true;
+                    return (
+                      String(ayah.numberInSurah) === q ||
+                      ayah.arabic.includes(q) ||
+                      ayah.english.toLowerCase().includes(q) ||
+                      ayah.urdu.includes(q)
+                    );
+                  })
+                  .map(({ ayah, idx }) => {
+                    const isCurrent = playingAyahIdx === idx;
+                    return (
+                      <article
+                        key={ayah.number}
+                        className={`rounded-2xl border p-4 transition ${
+                          isCurrent
+                            ? "border-amber-300/60 bg-amber-400/15"
+                            : "border-white/[.08] bg-white/[.03]"
+                        }`}
                       >
-                        {ayah.arabic}
-                      </p>
-                      {showUrdu && ayah.urdu && (
+                        <div className="mb-3 flex items-center justify-between gap-2">
+                          <span className="rounded-lg bg-amber-400/15 px-2.5 py-1 text-[11px] font-bold text-amber-200">
+                            {ayah.surahName ? `${ayah.surahName} · ` : ""}Ayah {ayah.numberInSurah}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => void playAyahAtIndex(idx)}
+                            className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-white/10 bg-white/[.05] px-2.5 py-1 text-[11px] text-slate-200 hover:bg-amber-500/20"
+                          >
+                            <Play size={11} /> {isCurrent ? "Playing" : "Listen"}
+                          </button>
+                        </div>
                         <p
                           dir="rtl"
-                          lang="ur"
-                          className="mt-3 text-right text-sm leading-8 text-amber-100/90"
+                          lang="ar"
+                          className="text-right text-2xl leading-[2.3] text-white sm:text-3xl"
                         >
-                          {ayah.urdu}
+                          {ayah.arabic}
                         </p>
-                      )}
-                      {showEnglish && ayah.english && (
-                        <p className="mt-2.5 text-xs leading-6 text-slate-300">{ayah.english}</p>
-                      )}
-                    </article>
-                  );
-                })}
+                        {showUrdu && ayah.urdu && (
+                          <p
+                            dir="rtl"
+                            lang="ur"
+                            className="mt-3 text-right text-sm leading-8 text-amber-100/90"
+                          >
+                            {ayah.urdu}
+                          </p>
+                        )}
+                        {showEnglish && ayah.english && (
+                          <p className="mt-2.5 text-xs leading-6 text-slate-300">{ayah.english}</p>
+                        )}
+                      </article>
+                    );
+                  })}
               </div>
             )}
           </section>
@@ -920,67 +1079,163 @@ export default function IslamicCenterPage() {
           <section className="ww-glass-card p-5 sm:p-6">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
-                <h2 className="text-lg font-bold text-white">Verified Public-Domain Adhan Library</h2>
+                <h2 className="text-lg font-bold text-white">
+                  Verified Public-Domain Adhan Library ({ADHAN_LIBRARY.length} Recordings)
+                </h2>
                 <p className="mt-1 text-xs text-slate-400">
-                  Play verified CC0 and Public Domain Mark 1.0 Adhan recordings bundled directly with WeatherWise 360.
+                  Preview, switch Muezzins with arrow controls or dropdown, and save separate recordings for Fajr and regular daily prayers.
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const audio = adhanAudioRef.current;
-                    if (!audio) return;
-                    setAdhanNotice("");
-                    if (adhanPlaying) {
-                      audio.pause();
-                      setAdhanPlaying(false);
-                    } else {
-                      audio.volume = adhanMuted ? 0 : adhanVolume;
-                      audio.muted = adhanMuted;
-                      try {
-                        await audio.play();
-                        setAdhanPlaying(true);
-                      } catch {
-                        setAdhanNotice("Tap Play again to start audio in this browser.");
-                      }
-                    }
-                  }}
-                  className="inline-flex items-center gap-2 rounded-xl border border-amber-300/45 bg-amber-500/20 px-4 py-2 text-xs font-bold text-amber-100 hover:bg-amber-500/30"
-                >
-                  {adhanPlaying ? <Pause size={15} /> : <Play size={15} />}
-                  <span>{adhanPlaying ? "Pause" : "Play Selected Track"}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAdhanMuted((m) => !m)}
-                  aria-label={adhanMuted ? "Unmute Adhan library" : "Mute Adhan library"}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[.05] text-slate-200"
-                >
-                  {adhanMuted ? <VolumeX size={15} /> : <Volume2 size={15} />}
-                </button>
-                <input
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.05}
-                  value={adhanMuted ? 0 : adhanVolume}
-                  onChange={(e) => {
-                    const v = Number(e.target.value);
-                    setAdhanVolume(v);
-                    setAdhanMuted(v === 0);
-                  }}
-                  aria-label="Adhan library volume"
-                  className="h-1.5 w-24 accent-amber-400"
-                />
+              <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                <span className="rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-1 font-semibold text-emerald-200">
+                  Regular: {getAdhanTrackById(adhanPrefs.regularTrackId).title}
+                </span>
+                <span className="rounded-full border border-amber-400/35 bg-amber-500/15 px-2.5 py-1 font-semibold text-amber-200">
+                  Fajr: {getAdhanTrackById(adhanPrefs.fajrTrackId).title}
+                </span>
               </div>
             </div>
 
-            {adhanNotice && <p className="mt-3 text-xs text-amber-200">{adhanNotice}</p>}
+            {/* Active Adhan Carousel & Muezzin Dropdown Selector */}
+            <div className="mt-5 rounded-2xl border border-amber-300/30 bg-gradient-to-br from-amber-500/12 via-slate-900/90 to-slate-950/95 p-4 sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => stepAdhan(-1)}
+                    aria-label="Previous Adhan recording"
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/15 bg-white/[.06] text-white transition hover:border-amber-300 hover:bg-amber-400/20"
+                  >
+                    <ChevronLeft size={18} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => stepAdhan(1)}
+                    aria-label="Next Adhan recording"
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/15 bg-white/[.06] text-white transition hover:border-amber-300 hover:bg-amber-400/20"
+                  >
+                    <ChevronRight size={18} />
+                  </button>
+                  <select
+                    aria-label="Select Muezzin recording"
+                    value={selectedAdhanId}
+                    onChange={(e) => {
+                      setSelectedAdhanId(e.target.value);
+                      setAdhanPlaying(false);
+                      setAdhanNotice("");
+                      if (adhanAudioRef.current) {
+                        adhanAudioRef.current.pause();
+                        adhanAudioRef.current.currentTime = 0;
+                      }
+                    }}
+                    className="min-h-[40px] max-w-[260px] rounded-xl border border-white/15 bg-slate-950 px-3 text-xs font-semibold text-white outline-none focus:border-amber-400"
+                  >
+                    {ADHAN_LIBRARY.map((track, idx) => (
+                      <option key={track.id} value={track.id}>
+                        {idx + 1}. {track.title} ({track.type})
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const audio = adhanAudioRef.current;
+                      if (!audio) return;
+                      setAdhanNotice("");
+                      if (adhanPlaying) {
+                        audio.pause();
+                        setAdhanPlaying(false);
+                      } else {
+                        audio.volume = adhanMuted ? 0 : adhanVolume;
+                        audio.muted = adhanMuted;
+                        try {
+                          await audio.play();
+                          setAdhanPlaying(true);
+                        } catch {
+                          setAdhanNotice("Tap Preview / Play again to start audio in this browser.");
+                        }
+                      }
+                    }}
+                    className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-amber-400 px-4 py-2 text-xs font-bold text-slate-950 transition hover:bg-amber-300"
+                  >
+                    {adhanPlaying ? <Pause size={15} /> : <Play size={15} />}
+                    <span>{adhanPlaying ? "Pause" : "Preview / Play"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAdhanMuted((m) => !m)}
+                    aria-label={adhanMuted ? "Unmute Adhan library" : "Mute Adhan library"}
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/[.05] text-slate-200"
+                  >
+                    {adhanMuted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+                  </button>
+                  <input
+                    type="range"
+                    min={0}
+                    max={1}
+                    step={0.05}
+                    value={adhanMuted ? 0 : adhanVolume}
+                    onChange={(e) => {
+                      const v = Number(e.target.value);
+                      setAdhanVolume(v);
+                      setAdhanMuted(v === 0);
+                    }}
+                    aria-label="Adhan library volume"
+                    className="h-1.5 w-20 accent-amber-400"
+                  />
+                </div>
+              </div>
+
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
+                <div>
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                    Currently Previewing · {activeAdhanTrack.region} · {activeAdhanTrack.type}
+                  </div>
+                  <div className="mt-0.5 text-lg font-bold text-white">{activeAdhanTrack.title}</div>
+                  <div className="text-xs text-slate-300">
+                    {activeAdhanTrack.reciter} · {activeAdhanTrack.location}
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => updateSavedAdhan("regularTrackId", activeAdhanTrack.id)}
+                    className={`min-h-[38px] rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                      adhanPrefs.regularTrackId === activeAdhanTrack.id
+                        ? "border-emerald-400/60 bg-emerald-500/20 text-emerald-100"
+                        : "border-white/15 bg-white/[.06] text-white hover:bg-white/15"
+                    }`}
+                  >
+                    {adhanPrefs.regularTrackId === activeAdhanTrack.id
+                      ? "✓ Active Regular Adhan"
+                      : "Set as Regular Adhan"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateSavedAdhan("fajrTrackId", activeAdhanTrack.id)}
+                    className={`min-h-[38px] rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                      adhanPrefs.fajrTrackId === activeAdhanTrack.id
+                        ? "border-amber-300/65 bg-amber-500/25 text-amber-100"
+                        : "border-white/15 bg-white/[.06] text-white hover:bg-white/15"
+                    }`}
+                  >
+                    {adhanPrefs.fajrTrackId === activeAdhanTrack.id
+                      ? "✓ Active Fajr Adhan"
+                      : "Set as Fajr Adhan"}
+                  </button>
+                </div>
+              </div>
+              {adhanNotice && <p className="mt-3 text-xs font-semibold text-emerald-200">{adhanNotice}</p>}
+            </div>
+
+            <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {ADHAN_LIBRARY.map((track) => {
                 const selected = track.id === selectedAdhanId;
+                const isRegular = adhanPrefs.regularTrackId === track.id;
+                const isFajr = adhanPrefs.fajrTrackId === track.id;
                 return (
                   <button
                     key={track.id}
@@ -988,6 +1243,7 @@ export default function IslamicCenterPage() {
                     onClick={() => {
                       setSelectedAdhanId(track.id);
                       setAdhanPlaying(false);
+                      setAdhanNotice("");
                       if (adhanAudioRef.current) {
                         adhanAudioRef.current.pause();
                         adhanAudioRef.current.currentTime = 0;
@@ -1000,19 +1256,31 @@ export default function IslamicCenterPage() {
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <div className="font-bold text-white">{track.title}</div>
+                      <div className="min-w-0">
+                        <div className="truncate font-bold text-white">{track.title}</div>
                         <div className="mt-0.5 text-xs text-amber-200" dir="rtl" lang="ur">
                           {track.urduTitle}
                         </div>
                       </div>
-                      <span className="rounded-full border border-white/15 bg-white/10 px-2 py-0.5 text-[10px] font-bold text-slate-200">
+                      <span className="shrink-0 rounded-full border border-white/15 bg-white/10 px-2 py-0.5 text-[10px] font-bold text-slate-200">
                         {track.type}
                       </span>
                     </div>
-                    <div className="mt-3 flex items-center justify-between text-[11px] text-slate-400">
-                      <span>{track.reciter}</span>
+                    <div className="mt-2 truncate text-[11px] text-slate-300">{track.location}</div>
+                    <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1 text-[10px] text-slate-400">
                       <span className="text-emerald-300">{track.license}</span>
+                      <div className="flex gap-1">
+                        {isRegular && (
+                          <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 font-bold text-emerald-200">
+                            Regular
+                          </span>
+                        )}
+                        {isFajr && (
+                          <span className="rounded bg-amber-500/25 px-1.5 py-0.5 font-bold text-amber-200">
+                            Fajr
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </button>
                 );
@@ -1022,8 +1290,46 @@ export default function IslamicCenterPage() {
             <div className="mt-4 flex items-start gap-2 rounded-xl border border-white/10 bg-white/[.03] p-3 text-[11px] leading-5 text-slate-400">
               <Info size={15} className="mt-0.5 shrink-0 text-amber-300" />
               <p>
-                All bundled recordings above are verified CC0 1.0 or Public Domain Mark 1.0 assets. Official Masjid al-Haram (Makkah) and Masjid an-Nabawi (Madinah) broadcast audio requires explicit redistribution licensing and is therefore not bundled without permission.
+                Every recording above is a verified Public Domain Mark 1.0 or CC0 1.0 Universal audio file with full source attribution in <code>public/audio/ATTRIBUTION.txt</code>. Proprietary broadcast recordings requiring commercial redistribution licenses are never bundled without permission.
               </p>
+            </div>
+          </section>
+
+          {/* Daily 5-Prayer Completion Tracker */}
+          <section className="ww-glass-card p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-bold text-white">Daily Prayer Tracker</h3>
+                <p className="text-xs text-slate-400">
+                  Track your five daily prayers locally ({todayDateKey || "Today"}).
+                </p>
+              </div>
+              <span className="rounded-full border border-emerald-400/35 bg-emerald-500/15 px-3 py-1 text-xs font-bold text-emerald-200">
+                {Object.values(completedPrayers).filter(Boolean).length} / 5 Completed
+              </span>
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
+              {["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"].map((pName) => {
+                const done = Boolean(completedPrayers[pName]);
+                return (
+                  <button
+                    key={pName}
+                    type="button"
+                    onClick={() => togglePrayerLogged(pName)}
+                    className={`flex min-h-[44px] items-center justify-center gap-2 rounded-xl border text-xs font-bold transition ${
+                      done
+                        ? "border-emerald-400/55 bg-emerald-500/20 text-emerald-100"
+                        : "border-white/10 bg-white/[.04] text-slate-300 hover:bg-white/[.08]"
+                    }`}
+                  >
+                    <CheckCircle2
+                      size={15}
+                      className={done ? "text-emerald-300" : "text-slate-500"}
+                    />
+                    {pName}
+                  </button>
+                );
+              })}
             </div>
           </section>
 
@@ -1039,8 +1345,17 @@ export default function IslamicCenterPage() {
       {/* ================= TAB 3: REAL GPS-BASED QIBLA COMPASS ================= */}
       {tab === "qibla" && (
         <section className="ww-glass-card mx-auto max-w-2xl p-6 sm:p-8 text-center">
-          <div className="inline-flex items-center gap-2 rounded-full border border-amber-300/35 bg-amber-400/15 px-3 py-1 text-xs font-bold text-amber-200">
-            <Compass size={14} /> EXACT GREAT-CIRCLE QIBLA BEARING
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="inline-flex items-center gap-2 rounded-full border border-amber-300/35 bg-amber-400/15 px-3 py-1 text-xs font-bold text-amber-200">
+              <Compass size={14} /> EXACT GREAT-CIRCLE QIBLA BEARING
+            </div>
+            <button
+              type="button"
+              onClick={() => setQiblaFullscreen(true)}
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-amber-300/40 bg-amber-400/15 px-3 py-1.5 text-xs font-bold text-amber-100 hover:bg-amber-400/25"
+            >
+              <Maximize2 size={14} /> Full-Screen Compass
+            </button>
           </div>
           <h2 className="mt-3 text-2xl font-bold text-white">Qibla Direction Compass</h2>
           <p className="mt-1 text-xs text-slate-300">
@@ -1096,21 +1411,100 @@ export default function IslamicCenterPage() {
               type="button"
               onClick={handleUseMyLocation}
               disabled={gpsLoading}
-              className="primary-btn inline-flex items-center gap-2 text-xs"
+              className="primary-btn inline-flex min-h-[42px] items-center gap-2 text-xs"
             >
               <Navigation size={14} /> Refresh GPS Coordinates
             </button>
             <button
               type="button"
               onClick={() => void enableCompassSensor()}
-              className="inline-flex items-center gap-2 rounded-xl border border-amber-300/40 bg-amber-500/15 px-4 py-2.5 text-xs font-bold text-amber-100 hover:bg-amber-500/25"
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-amber-300/40 bg-amber-500/15 px-4 py-2.5 text-xs font-bold text-amber-100 hover:bg-amber-500/25"
             >
               <Compass size={14} /> Enable Live Compass Sensor
             </button>
           </div>
           <p className="mt-3 text-xs text-slate-400">{compassStatus}</p>
+          <p className="mt-2 text-[11px] text-slate-500">
+            Calibration tip: Hold your phone flat and gently move it in a figure-8 motion away from metal cases or magnets.
+          </p>
         </section>
       )}
+
+      {/* Full-Screen Qibla Compass Portal */}
+      {qiblaFullscreen &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Full-Screen Qibla Compass"
+            style={{ zIndex: 9700 }}
+            className="fixed inset-0 flex flex-col items-center justify-between bg-[radial-gradient(circle_at_50%_30%,#0c2725_0%,#071426_55%,#040914_100%)] p-5 text-center text-white"
+          >
+            <div className="flex w-full max-w-xl items-center justify-between">
+              <div className="text-left">
+                <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-amber-300">
+                  WEATHERWISE 360 · QIBLA COMPASS
+                </div>
+                <div className="text-sm font-bold text-white">{location.fullLabel}</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setQiblaFullscreen(false)}
+                aria-label="Exit full-screen compass"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/20 bg-white/10 text-white hover:bg-white/20"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="my-auto flex flex-col items-center">
+              <div className="relative flex h-72 w-72 items-center justify-center sm:h-80 sm:w-80">
+                <svg viewBox="0 0 260 260" className="h-full w-full drop-shadow-2xl">
+                  <circle cx="130" cy="130" r="122" fill="#061224" stroke="rgba(251,191,36,0.45)" strokeWidth="3.5" />
+                  <circle cx="130" cy="130" r="100" fill="none" stroke="rgba(52,211,153,0.22)" strokeWidth="1.5" strokeDasharray="4 6" />
+                  <text x="130" y="28" textAnchor="middle" fill="#f8fafc" fontSize="15" fontWeight="800">N</text>
+                  <text x="235" y="135" textAnchor="middle" fill="#94a3b8" fontSize="14" fontWeight="700">E</text>
+                  <text x="130" y="244" textAnchor="middle" fill="#94a3b8" fontSize="14" fontWeight="700">S</text>
+                  <text x="25" y="135" textAnchor="middle" fill="#94a3b8" fontSize="14" fontWeight="700">W</text>
+                  <g transform={`rotate(${needleRotation} 130 130)`}>
+                    <polygon points="130,36 118,130 142,130" fill="#fbbf24" />
+                    <polygon points="130,220 120,130 140,130" fill="#334155" />
+                    <circle cx="130" cy="130" r="13" fill="#0f172a" stroke="#fbbf24" strokeWidth="3.5" />
+                  </g>
+                </svg>
+              </div>
+              <div className="mt-4 text-3xl font-black text-amber-200">
+                {qibla.bearing}° {qibla.cardinal}
+              </div>
+              <div className="mt-1 text-sm font-semibold text-emerald-300">
+                {qibla.distanceKm.toLocaleString()} km to Holy Kaaba, Makkah
+              </div>
+              <p className="mt-2 max-w-md text-xs text-slate-300">
+                {compassStatus} Move phone in a figure-8 to calibrate magnetic north.
+              </p>
+            </div>
+
+            <div className="flex w-full max-w-md flex-wrap justify-center gap-2.5 pb-2">
+              <button
+                type="button"
+                onClick={handleUseMyLocation}
+                disabled={gpsLoading}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 text-xs font-bold text-white"
+              >
+                <Navigation size={14} /> Refresh GPS
+              </button>
+              <button
+                type="button"
+                onClick={() => void enableCompassSensor()}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-amber-400 px-5 text-xs font-bold text-slate-950"
+              >
+                <Compass size={14} /> Live Compass
+              </button>
+            </div>
+          </div>,
+          document.body
+        )}
 
       {/* ================= TAB 4: DIGITAL TASBEEH ================= */}
       {tab === "tasbeeh" && (

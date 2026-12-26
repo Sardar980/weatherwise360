@@ -32,12 +32,16 @@ import {
   X,
   AlertCircle,
   CheckCircle2,
+  Film,
+  SlidersHorizontal,
 } from "lucide-react";
 import AppSidebar from "@/components/AppSidebar";
 import DailyWisdom from "@/components/DailyWisdom";
 import PrayerTimesWidget from "@/components/PrayerTimesWidget";
 import CitySearch from "@/components/CitySearch";
 import NotificationOverlay, { WeatherNotificationItem } from "@/components/NotificationOverlay";
+import HomeQuickIntelligenceStrip from "@/components/HomeQuickIntelligenceStrip";
+import CinematicIntroModal from "@/components/CinematicIntroModal";
 import { recordGamificationEvent } from "@/lib/gamification";
 import {
   AreaChart,
@@ -184,9 +188,44 @@ export default function Home() {
   const [timeFormat, setTimeFormat] = useState<"12" | "24">("12");
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [mobileMenu, setMobileMenu] = useState(false);
+  const [introOpen, setIntroOpen] = useState(false);
+  const [customizeOpen, setCustomizeOpen] = useState(false);
+  const [widgetPrefs, setWidgetPrefs] = useState({
+    quickStrip: true,
+    dailyWisdom: true,
+    prayerTimes: true,
+    forecast7Day: true,
+  });
   const [updated, setUpdated] = useState("");
   const [todayLabel, setTodayLabel] = useState("");
   const [liveTime, setLiveTime] = useState("");
+
+  useEffect(() => {
+    const raf = window.requestAnimationFrame(() => {
+      try {
+        const raw = window.localStorage.getItem("ww360-home-widgets-v1");
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          setWidgetPrefs((prev) => ({ ...prev, ...parsed }));
+        }
+      } catch {
+        // ignore storage errors
+      }
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, []);
+
+  const toggleWidgetPref = (key: keyof typeof widgetPrefs) => {
+    setWidgetPrefs((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      try {
+        window.localStorage.setItem("ww360-home-widgets-v1", JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
 
   // Monotonic request sequencing and AbortController eliminate duplicate fetches and race conditions.
   const requestSeqRef = useRef(0);
@@ -1282,9 +1321,16 @@ export default function Home() {
                 <a href="/globe">
                   Explore 3D Earth <span>↗</span>
                 </a>
-                <a href="/forecast">
-                  View Forecast <span>↗</span>
+                <a href="/assistant">
+                  Weather Assistant <span>↗</span>
                 </a>
+                <button
+                  type="button"
+                  onClick={() => setIntroOpen(true)}
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-amber-300/35 bg-amber-400/10 px-4 py-2.5 text-xs font-bold tracking-wider text-amber-100 transition hover:bg-amber-400/20"
+                >
+                  <Film size={14} /> Watch 3.0 Intro
+                </button>
               </div>
               <div className="ww-hero-credit">
                 <span>✦ DESIGNED &amp; CREATED BY</span>
@@ -1310,8 +1356,14 @@ export default function Home() {
             <div className="ww-launch-grid">
               <a href="/globe" className="ww-launch-card">
                 <span className="ww-launch-icon">🌍</span>
-                <b>3D Earth Globe</b>
-                <small>Explore our living planet</small>
+                <b>3D Earth Explorer</b>
+                <small>Mountains, lakes, dams &amp; islands</small>
+                <i>↗</i>
+              </a>
+              <a href="/assistant" className="ww-launch-card">
+                <span className="ww-launch-icon">🤖</span>
+                <b>Weather Assistant</b>
+                <small>AI &amp; live telemetry briefings</small>
                 <i>↗</i>
               </a>
               <a href="/forecast" className="ww-launch-card">
@@ -1351,15 +1403,21 @@ export default function Home() {
                 <i>↗</i>
               </a>
               <a href="/islamic" className="ww-launch-card ww-launch-gold">
-                <span className="ww-launch-icon">🌙</span>
-                <b>Islamic Daily Corner</b>
-                <small>Quran, duas and reminders</small>
+                <span className="ww-launch-icon">🕌</span>
+                <b>Islamic Center</b>
+                <small>Quran, Adhan, Qibla &amp; Mosques</small>
                 <i>↗</i>
               </a>
-              <a href="/forecast" className="ww-launch-card">
-                <span className="ww-launch-icon">🔔</span>
-                <b>Weather Alerts</b>
-                <small>Forecast and weather warnings</small>
+              <a href="/wallpapers" className="ww-launch-card">
+                <span className="ww-launch-icon">🖼️</span>
+                <b>Wallpapers Library</b>
+                <small>High-res nature &amp; Pakistan scenes</small>
+                <i>↗</i>
+              </a>
+              <a href="/games" className="ww-launch-card">
+                <span className="ww-launch-icon">🎮</span>
+                <b>Weather Games</b>
+                <small>Play arcade &amp; earn Quest XP</small>
                 <i>↗</i>
               </a>
               <a href="/history" className="ww-launch-card">
@@ -1447,9 +1505,58 @@ export default function Home() {
             </section>
           )}
 
-          <DailyWisdom />
+          {/* Subtle Dashboard Widget Customizer */}
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">
+              Live Intelligence &amp; Lifestyle Widgets
+            </span>
+            <button
+              type="button"
+              onClick={() => setCustomizeOpen((v) => !v)}
+              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl border border-white/12 bg-white/[.04] px-3 py-1.5 text-[11px] font-semibold text-slate-200 transition hover:border-sky-400/40 hover:bg-white/[.08]"
+            >
+              <SlidersHorizontal size={13} /> Customize Widgets
+            </button>
+          </div>
 
-          {data && (
+          {customizeOpen && (
+            <div className="mb-5 flex flex-wrap items-center gap-2 rounded-2xl border border-sky-400/20 bg-slate-950/75 p-3 text-xs backdrop-blur-md">
+              {[
+                { key: "quickStrip" as const, label: "Qibla & Assistant" },
+                { key: "dailyWisdom" as const, label: "Daily Wisdom" },
+                { key: "prayerTimes" as const, label: "Prayer Times & Adhan" },
+                { key: "forecast7Day" as const, label: "7-Day Forecast" },
+              ].map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => toggleWidgetPref(item.key)}
+                  className={`min-h-[34px] rounded-xl border px-3 py-1.5 font-semibold transition ${
+                    widgetPrefs[item.key]
+                      ? "border-emerald-400/45 bg-emerald-500/15 text-emerald-100"
+                      : "border-white/10 bg-white/[.03] text-slate-400"
+                  }`}
+                >
+                  {widgetPrefs[item.key] ? "✓ " : "+ "}
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {data && widgetPrefs.quickStrip && (
+            <HomeQuickIntelligenceStrip
+              latitude={data.latitude}
+              longitude={data.longitude}
+              cityLabel={data.fullLabel}
+              temperatureText={current ? `${temperature(current.temperature_2m)}°${unit}` : undefined}
+              conditionLabel={condition?.label}
+            />
+          )}
+
+          {widgetPrefs.dailyWisdom && <DailyWisdom />}
+
+          {data && widgetPrefs.prayerTimes && (
             <PrayerTimesWidget
               latitude={data.latitude}
               longitude={data.longitude}
@@ -1740,44 +1847,46 @@ export default function Home() {
                 </div>
               </div>
 
-              <div className="panel mb-5 p-5 sm:p-6">
-                <div className="mb-5 flex items-center justify-between">
-                  <div>
-                    <h2 className="font-semibold text-white">7-day forecast</h2>
-                    <p className="mt-1 text-xs text-slate-500">
-                      Daily weather outlook for {data.displayName}
-                    </p>
-                  </div>
-                  <CalendarDays className="text-slate-500" size={19} />
-                </div>
-                {data.daily.time.slice(0, 7).map((date, i) => {
-                  const Info = weatherInfo(data.daily.weather_code[i]).icon;
-                  return (
-                    <div className="forecast-item" key={date}>
-                      <div>
-                        <div className="text-sm font-medium text-slate-200">
-                          {dayName(date, i)}
-                        </div>
-                        <div className="mt-1 text-[10px] text-slate-500">
-                          {shortDateLabel(date)}
-                        </div>
-                      </div>
-                      <Info size={22} className="text-blue-300" />
-                      <div className="text-xs text-slate-400">
-                        {data.daily.precipitation_probability_max[i]}% rain
-                      </div>
-                      <div className="text-right text-sm">
-                        <span className="font-semibold text-white">
-                          {temperature(data.daily.temperature_2m_max[i])}°
-                        </span>
-                        <span className="ml-2 text-slate-500">
-                          {temperature(data.daily.temperature_2m_min[i])}°
-                        </span>
-                      </div>
+              {widgetPrefs.forecast7Day && (
+                <div className="panel mb-5 p-5 sm:p-6">
+                  <div className="mb-5 flex items-center justify-between">
+                    <div>
+                      <h2 className="font-semibold text-white">7-day forecast</h2>
+                      <p className="mt-1 text-xs text-slate-500">
+                        Daily weather outlook for {data.displayName}
+                      </p>
                     </div>
-                  );
-                })}
-              </div>
+                    <CalendarDays className="text-slate-500" size={19} />
+                  </div>
+                  {data.daily.time.slice(0, 7).map((date, i) => {
+                    const Info = weatherInfo(data.daily.weather_code[i]).icon;
+                    return (
+                      <div className="forecast-item" key={date}>
+                        <div>
+                          <div className="text-sm font-medium text-slate-200">
+                            {dayName(date, i)}
+                          </div>
+                          <div className="mt-1 text-[10px] text-slate-500">
+                            {shortDateLabel(date)}
+                          </div>
+                        </div>
+                        <Info size={22} className="text-blue-300" />
+                        <div className="text-xs text-slate-400">
+                          {data.daily.precipitation_probability_max[i]}% rain
+                        </div>
+                        <div className="text-right text-sm">
+                          <span className="font-semibold text-white">
+                            {temperature(data.daily.temperature_2m_max[i])}°
+                          </span>
+                          <span className="ml-2 text-slate-500">
+                            {temperature(data.daily.temperature_2m_min[i])}°
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </>
           ) : null}
 
@@ -1800,7 +1909,7 @@ export default function Home() {
                 FOUNDER <span>✧</span> CREATOR
               </div>
               <div className="ww-creator-credit">
-                DESIGNED &amp; CREATED BY <strong>SARDAR MOBEEN</strong>
+                DESIGNED &amp; CREATED BY <strong>SARDAR MOBEEN</strong> · MOBEEN DIGITAL SOLUTIONS
               </div>
               <div className="ww-creator-tagline">IMAGINATION · INNOVATION · EXCELLENCE</div>
             </div>
@@ -1812,6 +1921,7 @@ export default function Home() {
           </footer>
         </section>
       </div>
+      <CinematicIntroModal open={introOpen} onClose={() => setIntroOpen(false)} />
     </main>
   );
 }

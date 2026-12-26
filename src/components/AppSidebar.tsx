@@ -56,7 +56,7 @@ const NAV_GROUPS: NavGroup[] = [
       { label: "Weather Studio", href: "/weather", icon: CloudSun, accent: "sky" },
       { label: "Forecast Pro", href: "/forecast", icon: CalendarDays },
       { label: "Weather Maps", href: "/maps", icon: Map },
-      { label: "3D Globe", href: "/globe", icon: Globe2 },
+      { label: "3D Earth Explorer", href: "/globe", icon: Globe2, accent: "sky" },
     ],
   },
   {

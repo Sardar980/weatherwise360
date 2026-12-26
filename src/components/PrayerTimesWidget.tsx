@@ -32,6 +32,13 @@ import {
   prayerTimeToSeconds,
   savePrayerPreferences,
 } from "@/lib/prayer";
+import {
+  ADHAN_PREFS_EVENT,
+  DEFAULT_ADHAN_PREFS,
+  AdhanSelectionPrefs,
+  getAdhanTrackById,
+  loadAdhanPrefs,
+} from "@/lib/islamic";
 
 type Props = {
   latitude: number;
@@ -44,6 +51,7 @@ type NotificationPermState = NotificationPermission | "unsupported";
 
 export default function PrayerTimesWidget({ latitude, longitude, city, timezone }: Props) {
   const [prefs, setPrefs] = useState<PrayerPreferences>(DEFAULT_PRAYER_PREFS);
+  const [adhanSelection, setAdhanSelection] = useState<AdhanSelectionPrefs>(DEFAULT_ADHAN_PREFS);
   const [prefsReady, setPrefsReady] = useState(false);
   const [times, setTimes] = useState<Record<PrayerKey, string> | null>(null);
   const [hijriLabel, setHijriLabel] = useState("");
@@ -70,6 +78,7 @@ export default function PrayerTimesWidget({ latitude, longitude, city, timezone 
     const raf = window.requestAnimationFrame(() => {
       const loaded = loadPrayerPreferences();
       setPrefs(loaded);
+      setAdhanSelection(loadAdhanPrefs());
       setPrefsReady(true);
       setNow(new Date());
       if (typeof window !== "undefined" && "Notification" in window) {
@@ -78,9 +87,15 @@ export default function PrayerTimesWidget({ latitude, longitude, city, timezone 
         setNotifPerm("unsupported");
       }
     });
+    const onAdhanChange = (event: Event) => {
+      const detail = (event as CustomEvent<AdhanSelectionPrefs>).detail;
+      if (detail) setAdhanSelection(detail);
+    };
+    window.addEventListener(ADHAN_PREFS_EVENT, onAdhanChange);
     const timer = window.setInterval(() => setNow(new Date()), 1000);
     return () => {
       window.cancelAnimationFrame(raf);
+      window.removeEventListener(ADHAN_PREFS_EVENT, onAdhanChange);
       window.clearInterval(timer);
     };
   }, []);
@@ -347,16 +362,20 @@ export default function PrayerTimesWidget({ latitude, longitude, city, timezone 
   };
 
   const selectedMethod = CALCULATION_METHODS.find((m) => m.id === prefs.method) || CALCULATION_METHODS[0];
+  const activeAdhanTrack = getAdhanTrackById(
+    status?.next.key === "Fajr" ? adhanSelection.fajrTrackId : adhanSelection.regularTrackId
+  );
+  const activeAdhanSrc = activeAdhanTrack?.src || ADHAN_AUDIO_SRC;
 
   return (
     <section
       className="mb-6 rounded-2xl border border-amber-300/25 bg-gradient-to-br from-amber-950/45 via-[#0e192d]/95 to-[#091223]/95 p-4 sm:p-6 shadow-xl"
       aria-label="Prayer times and Adhan"
     >
-      {/* Hidden native audio element wired to our CC0 public-domain Adhan asset */}
+      {/* Hidden native audio element wired to user's selected Public Domain / CC0 Adhan asset */}
       <audio
         ref={audioRef}
-        src={ADHAN_AUDIO_SRC}
+        src={activeAdhanSrc}
         preload="metadata"
         onLoadedMetadata={(e) => setAudioDuration(e.currentTarget.duration || 0)}
         onTimeUpdate={(e) => setAudioCurrentTime(e.currentTarget.currentTime || 0)}

@@ -186,6 +186,59 @@ function buildDeterministicReply(message: string, w: WeatherSnapshotPayload): st
   return lines.join("\n");
 }
 
+async function tryCompareCitiesReply(message: string): Promise<string | null> {
+  const match = message.match(
+    /compare\s+([a-zA-Z\s-]{2,32}?)\s+(?:and|vs\.?|versus|with|to)\s+([a-zA-Z\s-]{2,32})/i
+  );
+  if (!match) return null;
+  const cityA = match[1].trim();
+  const cityB = match[2].trim().replace(/[?.!]+$/, "");
+  if (!cityA || !cityB) return null;
+
+  try {
+    const [geoARes, geoBRes] = await Promise.all([
+      fetch(
+        `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(
+          cityA
+        )}&count=1&language=en&format=json`
+      ),
+      fetch(
+        `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(
+          cityB
+        )}&count=1&language=en&format=json`
+      ),
+    ]);
+    const [geoAJson, geoBJson] = await Promise.all([geoARes.json(), geoBRes.json()]);
+    const locA = geoAJson?.results?.[0];
+    const locB = geoBJson?.results?.[0];
+    if (!locA || !locB) return null;
+
+    const wxRes = await fetch(
+      `https://api.open-meteo.com/v1/forecast?latitude=${locA.latitude},${locB.latitude}&longitude=${locA.longitude},${locB.longitude}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation&timezone=auto`
+    );
+    if (!wxRes.ok) return null;
+    const wxList = await wxRes.json();
+    const list = Array.isArray(wxList) ? wxList : [wxList];
+    if (list.length < 2) return null;
+
+    const a = list[0]?.current;
+    const b = list[1]?.current;
+    const tempA = Math.round(Number(a?.temperature_2m ?? 0));
+    const tempB = Math.round(Number(b?.temperature_2m ?? 0));
+    const diff = Math.abs(tempA - tempB);
+    const warmer = tempA >= tempB ? locA.name : locB.name;
+
+    return [
+      `**Live City Comparison — ${locA.name} (${locA.country || ""}) vs ${locB.name} (${locB.country || ""}):**`,
+      `- **${locA.name}:** ${tempA}°C · Humidity ${Math.round(Number(a?.relative_humidity_2m ?? 0))}% · Wind ${Math.round(Number(a?.wind_speed_10m ?? 0))} km/h · Precip ${Number(a?.precipitation ?? 0)} mm`,
+      `- **${locB.name}:** ${tempB}°C · Humidity ${Math.round(Number(b?.relative_humidity_2m ?? 0))}% · Wind ${Math.round(Number(b?.wind_speed_10m ?? 0))} km/h · Precip ${Number(b?.precipitation ?? 0)} mm`,
+      `- **Summary:** ${warmer} is currently **${diff}°C warmer**. Open \`/compare\` for full 7-day charts.`,
+    ].join("\n");
+  } catch {
+    return null;
+  }
+}
+
 export async function POST(request: Request) {
   try {
     const body = (await request.json()) as RequestBody;
@@ -284,10 +337,11 @@ Live weather for ${weather.cityLabel} (${weather.timezone}):
     }
 
     // 3. Honest deterministic fallback grounded in real live Open-Meteo telemetry
+    const comparisonReply = await tryCompareCitiesReply(message);
     return NextResponse.json({
       mode: "rule-based",
       provider: "WeatherWise Deterministic Weather Engine",
-      reply: buildDeterministicReply(message, weather),
+      reply: comparisonReply || buildDeterministicReply(message, weather),
     });
   } catch {
     return NextResponse.json(

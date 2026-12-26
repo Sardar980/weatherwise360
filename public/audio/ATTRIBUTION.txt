@@ -1,27 +1,77 @@
-Adhan & Islamic Audio Attribution & Licensing
-=============================================
+WeatherWise 360 — Verified Public Domain & CC0 Islamic Audio Attribution
+========================================================================
+All audio files bundled in public/audio/ are verified Public Domain Mark 1.0 or
+Creative Commons CC0 1.0 Universal recordings. No copyrighted official broadcast
+recordings are bundled without permission.
 
-1. public/audio/adhan.mp3
-   Original: File:Beautiful adhan.ogg (MP3 transcode)
-   Source: https://commons.wikimedia.org/wiki/File:Beautiful_adhan.ogg
-   Author: Adam-synagda (Own work, 29 April 2022)
-   License: Creative Commons CC0 1.0 Universal Public Domain Dedication
-   License URL: https://creativecommons.org/publicdomain/zero/1.0/
+1. public/audio/adhan-makkah.mp3
+   Title: Makkah Style Adhan (Public Domain Archive)
+   Origin: Makkah, Saudi Arabia (Community Archive)
+   Source: https://archive.org/details/MakkahAzan_201711
+   License: Public Domain Mark 1.0 (http://creativecommons.org/publicdomain/mark/1.0/)
 
 2. public/audio/adhan-qatami.mp3
-   Original: Nasser_al_Qatami_Adhan.mp3
+   Title: Sheikh Nasser Al-Qatami Adhan
+   Origin: Riyadh, Saudi Arabia
    Source: https://archive.org/details/adhan.notifications
-   License: Public Domain Mark 1.0
-   License URL: http://creativecommons.org/publicdomain/mark/1.0/
+   License: Public Domain Mark 1.0 (http://creativecommons.org/publicdomain/mark/1.0/)
 
 3. public/audio/adhan-fajr-alafasy.mp3
-   Original: Mishary_Rashid_al_Afasy_Fajr_Adhan.mp3
+   Title: Sheikh Mishary Rashid Alafasy — Fajr Adhan
+   Origin: Kuwait
    Source: https://archive.org/details/adhan.notifications
-   License: Public Domain Mark 1.0
-   License URL: http://creativecommons.org/publicdomain/mark/1.0/
+   License: Public Domain Mark 1.0 (http://creativecommons.org/publicdomain/mark/1.0/)
 
-4. public/audio/dua-after-adhan.mp3
-   Original: Dua_after_Adhan.mp3
+4. public/audio/adhan-ahmed-imadi.mp3
+   Title: Sheikh Ahmed Al-Imadi Adhan
+   Origin: Doha, Qatar
    Source: https://archive.org/details/adhan.notifications
-   License: Public Domain Mark 1.0
-   License URL: http://creativecommons.org/publicdomain/mark/1.0/
+   License: Public Domain Mark 1.0 (http://creativecommons.org/publicdomain/mark/1.0/)
+
+5. public/audio/adhan-majed-hamathani.mp3
+   Title: Sheikh Majed Al-Hamathani Adhan
+   Origin: Saudi Arabia
+   Source: https://archive.org/details/adhan.notifications
+   License: Public Domain Mark 1.0 (http://creativecommons.org/publicdomain/mark/1.0/)
+
+6. public/audio/adhan-mokhtar-slimane.mp3
+   Title: Mokhtar Hadj Slimane Adhan
+   Origin: North Africa / Maghreb
+   Source: https://archive.org/details/adhan.notifications
+   License: Public Domain Mark 1.0 (http://creativecommons.org/publicdomain/mark/1.0/)
+
+7. public/audio/adhan-asim-javed.mp3
+   Title: Asim Javed — Jumu'ah Adhan (South Asian / Pakistani Style)
+   Origin: Islamic Center of Rochester (South Asian Muezzin)
+   Source: https://archive.org/details/icr-friday-prayer-1st-adhan-17th-may-2024-9th-dhul-qadah-1445-by-asim-javed
+   License: CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/)
+
+8. public/audio/adhan-doha-fajr.mp3
+   Title: Doha Mosque Fajr Adhan
+   Origin: Doha, Qatar
+   Source: https://archive.org/details/adhan.recordings.from.doha.qatar
+   License: Public Domain Mark 1.0 (http://creativecommons.org/publicdomain/mark/1.0/)
+
+9. public/audio/adhan-doha-maghrib.mp3
+   Title: Doha Mosque Maghrib Adhan
+   Origin: Doha, Qatar
+   Source: https://archive.org/details/adhan.recordings.from.doha.qatar
+   License: Public Domain Mark 1.0 (http://creativecommons.org/publicdomain/mark/1.0/)
+
+10. public/audio/adhan-fouad-fajr.mp3
+    Title: Fouad Adan — Fajr Adhan
+    Origin: Traditional Arab Style
+    Source: https://archive.org/details/AdanAlfajrFouadAdan
+    License: Public Domain Mark 1.0 (http://creativecommons.org/publicdomain/mark/1.0/)
+
+11. public/audio/adhan.mp3
+    Title: Traditional Classical Adhan
+    Origin: Wikimedia Commons Community Recording
+    Source: https://commons.wikimedia.org/wiki/File:Beautiful_adhan.ogg
+    License: CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/)
+
+12. public/audio/dua-after-adhan.mp3
+    Title: Dua After Adhan
+    Origin: Islamic Archive Audio
+    Source: https://archive.org/details/adhan.notifications
+    License: Public Domain Mark 1.0 (http://creativecommons.org/publicdomain/mark/1.0/)

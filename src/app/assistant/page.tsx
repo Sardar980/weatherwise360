@@ -48,9 +48,9 @@ type ChatMessage = {
 const QUICK_PROMPTS = [
   "What should I wear today?",
   "Is it good for outdoor running or walking?",
+  "Compare Islamabad and London",
   "Explain today's alerts and safety tips",
   "Summarize the 7-day forecast",
-  "Should I carry an umbrella today?",
   "Explain today's UV index and air quality",
 ];
 
@@ -79,10 +79,16 @@ export default function WeatherAssistantPage() {
   ]);
 
   const chatEndRef = useRef<HTMLDivElement | null>(null);
+  const pendingQueryRef = useRef<string | null>(null);
 
   useEffect(() => {
     const raf = window.requestAnimationFrame(() => {
       setLocation(getInitialPageLocation());
+      const q = new URLSearchParams(window.location.search).get("q");
+      if (q && q.trim()) {
+        pendingQueryRef.current = q.trim();
+        setInput(q.trim());
+      }
       setReady(true);
     });
     const onLocChange = (event: Event) => {
