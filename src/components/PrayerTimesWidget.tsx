@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Bell,
   BellOff,
+  ChevronLeft,
+  ChevronRight,
   Clock3,
   MapPin,
   MoonStar,
@@ -33,11 +35,13 @@ import {
   savePrayerPreferences,
 } from "@/lib/prayer";
 import {
+  ADHAN_LIBRARY,
   ADHAN_PREFS_EVENT,
   DEFAULT_ADHAN_PREFS,
   AdhanSelectionPrefs,
   getAdhanTrackById,
   loadAdhanPrefs,
+  saveAdhanPrefs,
 } from "@/lib/islamic";
 
 type Props = {
@@ -587,6 +591,106 @@ export default function PrayerTimesWidget({ latitude, longitude, city, timezone 
               <span>Method &amp; Alerts</span>
             </button>
           </div>
+        </div>
+
+        {/* Dedicated Regular Prayer Adhan & Fajr Adhan Selectors with Previous/Next Arrows */}
+        <div className="mt-3.5 grid gap-2.5 border-t border-white/10 pt-3.5 md:grid-cols-2">
+          {(
+            [
+              {
+                slot: "regularTrackId" as const,
+                label: "Regular Prayer Adhan (Dhuhr · Asr · Maghrib · Isha)",
+                accent: "text-emerald-200",
+                border: "border-emerald-400/25",
+              },
+              {
+                slot: "fajrTrackId" as const,
+                label: "Fajr Adhan Selection",
+                accent: "text-amber-200",
+                border: "border-amber-300/25",
+              },
+            ] as const
+          ).map(({ slot, label, accent, border }) => {
+            const currentId = adhanSelection[slot];
+            const currentIdx = Math.max(
+              0,
+              ADHAN_LIBRARY.findIndex((t) => t.id === currentId)
+            );
+            const stepSlot = (delta: number) => {
+              const nextTrack =
+                ADHAN_LIBRARY[(currentIdx + delta + ADHAN_LIBRARY.length) % ADHAN_LIBRARY.length];
+              const nextPrefs: AdhanSelectionPrefs = { ...adhanSelection, [slot]: nextTrack.id };
+              setAdhanSelection(nextPrefs);
+              saveAdhanPrefs(nextPrefs);
+              if (audioRef.current) {
+                audioRef.current.pause();
+                audioRef.current.currentTime = 0;
+                setIsPlaying(false);
+              }
+              setAudioStatus(
+                slot === "fajrTrackId"
+                  ? `Fajr Adhan set to ${nextTrack.title}.`
+                  : `Regular Prayer Adhan set to ${nextTrack.title}.`
+              );
+            };
+            const chooseSlot = (trackId: string) => {
+              const nextTrack = getAdhanTrackById(trackId);
+              const nextPrefs: AdhanSelectionPrefs = { ...adhanSelection, [slot]: nextTrack.id };
+              setAdhanSelection(nextPrefs);
+              saveAdhanPrefs(nextPrefs);
+              if (audioRef.current) {
+                audioRef.current.pause();
+                audioRef.current.currentTime = 0;
+                setIsPlaying(false);
+              }
+              setAudioStatus(
+                slot === "fajrTrackId"
+                  ? `Fajr Adhan set to ${nextTrack.title}.`
+                  : `Regular Prayer Adhan set to ${nextTrack.title}.`
+              );
+            };
+
+            return (
+              <div
+                key={slot}
+                className={`min-w-0 rounded-xl border ${border} bg-white/[.03] p-2.5`}
+              >
+                <div className={`mb-1.5 text-[10px] font-bold uppercase tracking-wider ${accent}`}>
+                  {label}
+                </div>
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => stepSlot(-1)}
+                    aria-label={`Previous ${slot === "fajrTrackId" ? "Fajr" : "Regular"} Adhan`}
+                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/[.06] text-white transition hover:border-amber-300 hover:bg-amber-400/20"
+                  >
+                    <ChevronLeft size={16} />
+                  </button>
+                  <select
+                    aria-label={label}
+                    value={currentId}
+                    onChange={(e) => chooseSlot(e.target.value)}
+                    className="h-9 min-w-0 flex-1 rounded-lg border border-white/15 bg-[#0a1526] px-2.5 text-xs font-semibold text-white outline-none focus:border-amber-400"
+                  >
+                    {ADHAN_LIBRARY.map((track, idx) => (
+                      <option key={track.id} value={track.id}>
+                        {idx + 1}. {track.title} ({track.type})
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => stepSlot(1)}
+                    aria-label={`Next ${slot === "fajrTrackId" ? "Fajr" : "Regular"} Adhan`}
+                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/[.06] text-white transition hover:border-amber-300 hover:bg-amber-400/20"
+                  >
+                    <ChevronRight size={16} />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
         </div>
 
         {/* Autoplay / status notice */}

@@ -215,16 +215,13 @@ export default function GlobeWeather() {
     (feature: CountryGeoFeature) => {
       const [lat, lng] = getCountryCenter(feature);
       const name = getCountryName(feature);
-      setSelectedFeature(null);
-      setSelectedCountry({
-        name,
-        continent: String(feature.properties?.CONTINENT || feature.properties?.SUBREGION || "Earth"),
-        lat,
-        lng,
-      });
-      flyTo(lat, lng, 1.15);
+      router.push(
+        `/globe/explore?type=country&name=${encodeURIComponent(name)}&lat=${lat.toFixed(
+          4
+        )}&lng=${lng.toFixed(4)}`
+      );
     },
-    [flyTo]
+    [router]
   );
 
   const filteredFeatures = useMemo(() => {
@@ -416,6 +413,15 @@ export default function GlobeWeather() {
           </form>
 
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                router.push("/globe/explore?type=country&name=Pakistan&lat=30.3753&lng=69.3451")
+              }
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-1.5 text-xs font-bold text-slate-950 transition hover:bg-emerald-400"
+            >
+              <MapPin size={14} /> Pakistan Country Map
+            </button>
             <button
               type="button"
               onClick={() => {

@@ -1083,17 +1083,93 @@ export default function IslamicCenterPage() {
                   Verified Public-Domain Adhan Library ({ADHAN_LIBRARY.length} Recordings)
                 </h2>
                 <p className="mt-1 text-xs text-slate-400">
-                  Preview, switch Muezzins with arrow controls or dropdown, and save separate recordings for Fajr and regular daily prayers.
+                  Use the Previous / Next arrows or dropdowns below to choose separate Muezzins for Regular Prayers and Fajr, or preview any recording.
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                <span className="rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-1 font-semibold text-emerald-200">
-                  Regular: {getAdhanTrackById(adhanPrefs.regularTrackId).title}
-                </span>
-                <span className="rounded-full border border-amber-400/35 bg-amber-500/15 px-2.5 py-1 font-semibold text-amber-200">
-                  Fajr: {getAdhanTrackById(adhanPrefs.fajrTrackId).title}
-                </span>
-              </div>
+            </div>
+
+            {/* Dedicated Regular Prayer Adhan & Fajr Adhan Selectors with Previous/Next Arrows */}
+            <div className="mt-4 grid gap-3 md:grid-cols-2">
+              {(
+                [
+                  {
+                    slot: "regularTrackId" as const,
+                    label: "Regular Prayer Adhan (Dhuhr · Asr · Maghrib · Isha)",
+                    badgeColor: "text-emerald-200",
+                    borderColor: "border-emerald-400/30 bg-emerald-500/[.07]",
+                  },
+                  {
+                    slot: "fajrTrackId" as const,
+                    label: "Fajr Adhan",
+                    badgeColor: "text-amber-200",
+                    borderColor: "border-amber-300/30 bg-amber-500/[.07]",
+                  },
+                ] as const
+              ).map(({ slot, label, badgeColor, borderColor }) => {
+                const currentTrackId = adhanPrefs[slot];
+                const currentIdx = Math.max(
+                  0,
+                  ADHAN_LIBRARY.findIndex((t) => t.id === currentTrackId)
+                );
+                const stepSlot = (delta: number) => {
+                  const nextTrack =
+                    ADHAN_LIBRARY[
+                      (currentIdx + delta + ADHAN_LIBRARY.length) % ADHAN_LIBRARY.length
+                    ];
+                  updateSavedAdhan(slot, nextTrack.id);
+                  setSelectedAdhanId(nextTrack.id);
+                  setAdhanPlaying(false);
+                  if (adhanAudioRef.current) {
+                    adhanAudioRef.current.pause();
+                    adhanAudioRef.current.currentTime = 0;
+                  }
+                };
+                return (
+                  <div key={slot} className={`min-w-0 rounded-2xl border p-3.5 ${borderColor}`}>
+                    <div className={`mb-2 text-[11px] font-bold uppercase tracking-wider ${badgeColor}`}>
+                      {label}
+                    </div>
+                    <div className="flex min-w-0 items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => stepSlot(-1)}
+                        aria-label={`Previous ${slot === "fajrTrackId" ? "Fajr" : "Regular"} Adhan`}
+                        className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-slate-950/80 text-white transition hover:border-amber-300 hover:bg-amber-400/20"
+                      >
+                        <ChevronLeft size={17} />
+                      </button>
+                      <select
+                        aria-label={label}
+                        value={currentTrackId}
+                        onChange={(e) => {
+                          updateSavedAdhan(slot, e.target.value);
+                          setSelectedAdhanId(e.target.value);
+                          setAdhanPlaying(false);
+                          if (adhanAudioRef.current) {
+                            adhanAudioRef.current.pause();
+                            adhanAudioRef.current.currentTime = 0;
+                          }
+                        }}
+                        className="min-h-[40px] min-w-0 flex-1 rounded-xl border border-white/15 bg-slate-950 px-3 text-xs font-semibold text-white outline-none focus:border-amber-400"
+                      >
+                        {ADHAN_LIBRARY.map((track, idx) => (
+                          <option key={track.id} value={track.id}>
+                            {idx + 1}. {track.title} ({track.type})
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => stepSlot(1)}
+                        aria-label={`Next ${slot === "fajrTrackId" ? "Fajr" : "Regular"} Adhan`}
+                        className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-slate-950/80 text-white transition hover:border-amber-300 hover:bg-amber-400/20"
+                      >
+                        <ChevronRight size={17} />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
 
             {/* Active Adhan Carousel & Muezzin Dropdown Selector */}

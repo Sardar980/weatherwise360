@@ -1321,6 +1321,9 @@ export default function Home() {
                 <a href="/globe">
                   Explore 3D Earth <span>↗</span>
                 </a>
+                <a href="/forecast">
+                  View Forecast <span>↗</span>
+                </a>
                 <a href="/assistant">
                   Weather Assistant <span>↗</span>
                 </a>
@@ -1343,6 +1346,17 @@ export default function Home() {
               <span>ONE PLANET · ONE DASHBOARD</span>
             </div>
           </section>
+
+          {/* Prominent Upper Quick-Access Strip: Live Qibla Compass & Weather Assistant */}
+          {data && widgetPrefs.quickStrip && (
+            <HomeQuickIntelligenceStrip
+              latitude={data.latitude}
+              longitude={data.longitude}
+              cityLabel={data.fullLabel}
+              temperatureText={current ? `${temperature(current.temperature_2m)}°${unit}` : undefined}
+              conditionLabel={condition?.label}
+            />
+          )}
 
           {/* Launch Cards */}
           <section className="ww-launch-section">
@@ -1542,16 +1556,6 @@ export default function Home() {
                 </button>
               ))}
             </div>
-          )}
-
-          {data && widgetPrefs.quickStrip && (
-            <HomeQuickIntelligenceStrip
-              latitude={data.latitude}
-              longitude={data.longitude}
-              cityLabel={data.fullLabel}
-              temperatureText={current ? `${temperature(current.temperature_2m)}°${unit}` : undefined}
-              conditionLabel={condition?.label}
-            />
           )}
 
           {widgetPrefs.dailyWisdom && <DailyWisdom />}
