@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
-import { ArrowLeft, Sun, Moon, Sunrise, Sunset, Clock, RefreshCw, MapPin } from "lucide-react";
+import { Sun, Moon, Sunrise, Sunset, Clock, RefreshCw, MapPin } from "lucide-react";
+import AppShell from "@/components/AppShell";
 import {
   ActiveLocation,
   FALLBACK_LOCATION,
@@ -181,35 +181,24 @@ export default function AstronomyPage() {
   ];
 
   return (
-    <main className="weather-shell min-h-screen p-5 sm:p-8">
-      <div className="mx-auto max-w-6xl">
-        <Link
-          href="/"
-          className="mb-7 inline-flex items-center gap-2 text-sm text-slate-400 hover:text-white"
+    <AppShell
+      eyebrow="SOLAR & LUNAR INTELLIGENCE"
+      title="Astronomy Center"
+      subtitle={`Daily solar timings and lunar phase information for ${location.fullLabel}.`}
+      headerRight={
+        <button
+          type="button"
+          onClick={() => setReloadToken((prev) => prev + 1)}
+          className="primary-btn inline-flex h-10 items-center gap-2 text-xs"
         >
-          <ArrowLeft size={17} /> Back to Dashboard
-        </Link>
-
-        <section className="panel mb-6 p-6 sm:p-8">
-          <div className="mb-4 flex items-center gap-3 text-amber-300">
-            <Sun size={30} />
-            <span className="text-sm font-semibold tracking-wider">SOLAR &amp; LUNAR INTELLIGENCE</span>
-          </div>
-          <h1 className="text-3xl font-bold text-white">Astronomy Center</h1>
-          <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-300">
-            <MapPin size={15} className="text-amber-300" />
-            <span>
-              Daily solar timings and lunar phase information for {location.fullLabel}.
-            </span>
-          </p>
-          <button
-            type="button"
-            onClick={() => setReloadToken((prev) => prev + 1)}
-            className="primary-btn mt-5 inline-flex items-center gap-2"
-          >
-            <RefreshCw size={16} /> Refresh astronomy
-          </button>
-        </section>
+          <RefreshCw size={15} className={loading ? "animate-spin" : ""} /> Refresh
+        </button>
+      }
+    >
+      <div className="mb-5 flex items-center gap-2 text-xs text-slate-400">
+        <MapPin size={14} className="text-amber-300" />
+        <span>Location: <strong className="text-white">{location.fullLabel}</strong></span>
+      </div>
 
         {loading && (
           <p className="py-12 text-center text-slate-400">Loading astronomy data...</p>
@@ -278,7 +267,6 @@ export default function AstronomyPage() {
             calculated locally and may differ slightly from official observatory calculations.
           </p>
         </section>
-      </div>
-    </main>
+    </AppShell>
   );
 }

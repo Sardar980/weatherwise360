@@ -1,8 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -23,12 +21,7 @@ import {
   Compass,
   Activity,
   CalendarDays,
-  LayoutDashboard,
-  Map,
-  Globe2,
   Sparkles,
-  Settings,
-  Plane,
   Menu,
   RefreshCw,
   CloudFog,
@@ -40,10 +33,12 @@ import {
   AlertCircle,
   CheckCircle2,
 } from "lucide-react";
+import AppSidebar from "@/components/AppSidebar";
 import DailyWisdom from "@/components/DailyWisdom";
 import PrayerTimesWidget from "@/components/PrayerTimesWidget";
 import CitySearch from "@/components/CitySearch";
 import NotificationOverlay, { WeatherNotificationItem } from "@/components/NotificationOverlay";
+import { recordGamificationEvent } from "@/lib/gamification";
 import {
   AreaChart,
   Area,
@@ -863,6 +858,7 @@ export default function Home() {
       setGpsBannerMessage("");
       const labels = formatLocationLabels(place.name, place.region, place.country);
       saveCity(labels.fullLabel);
+      recordGamificationEvent("search_city", { city: place.name });
       void fetchWeatherForLocation({
         latitude: place.latitude,
         longitude: place.longitude,
@@ -1005,141 +1001,14 @@ export default function Home() {
     Boolean(gpsBannerMessage) ||
     (!isLiveLocation && (gpsPermission === "prompt" || gpsPermission === "denied"));
 
-  const sidebarContent = (
-    <>
-      <div className="mb-8 flex items-center justify-between gap-2">
-        <Link href="/" className="flex min-w-0 items-center gap-3 no-underline">
-          <div className="ww-brand-icon">
-            <img src="/weatherwise360-logo.svg" alt="WeatherWise 360 logo" />
-          </div>
-          <div className="min-w-0">
-            <div className="text-lg font-bold tracking-tight text-white">
-              WeatherWise <span className="text-blue-400">360</span>
-            </div>
-            <div className="text-[10px] tracking-[2px] text-slate-400">
-              GLOBAL WEATHER INTELLIGENCE
-            </div>
-            <div className="mt-1 text-[10px] font-semibold tracking-wide text-amber-300">
-              Created by Sardar Mobeen
-            </div>
-          </div>
-        </Link>
-        <button
-          type="button"
-          onClick={() => setMobileMenu(false)}
-          aria-label="Close menu"
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/[.06] text-slate-200 hover:bg-white/15 lg:hidden"
-        >
-          <X size={18} />
-        </button>
-      </div>
-
-      <div className="mb-3 px-3 text-[10px] font-bold tracking-[2px] text-slate-500">
-        WORKSPACE
-      </div>
-      <nav className="flex flex-col gap-1">
-        <Link onClick={() => setMobileMenu(false)} className="nav-link active" href="/">
-          <LayoutDashboard size={18} /> Overview
-        </Link>
-        <a onClick={() => setMobileMenu(false)} className="nav-link" href="/forecast">
-          <CalendarDays size={18} /> Forecast
-        </a>
-        <a onClick={() => setMobileMenu(false)} className="nav-link" href="/maps">
-          <Map size={18} /> Weather Maps
-        </a>
-        <a onClick={() => setMobileMenu(false)} className="nav-link" href="/globe">
-          <Globe2 size={18} /> 3D Globe
-        </a>
-        <a onClick={() => setMobileMenu(false)} className="nav-link" href="/air-quality">
-          <Wind size={18} /> Air Quality
-        </a>
-        <a onClick={() => setMobileMenu(false)} className="nav-link" href="/astronomy">
-          <Sunrise size={18} /> Astronomy
-        </a>
-        <a
-          onClick={() => setMobileMenu(false)}
-          className="nav-link text-amber-200"
-          href="/prayer-calendar"
-        >
-          <Moon size={18} /> Prayer &amp; Hijri Calendar
-        </a>
-        <a onClick={() => setMobileMenu(false)} className="nav-link" href="/history">
-          <Activity size={18} /> Climate History
-        </a>
-        <a onClick={() => setMobileMenu(false)} className="nav-link" href="/travel-planner">
-          <Plane size={18} /> Travel Planner
-        </a>
-        <a onClick={() => setMobileMenu(false)} className="nav-link" href="/community">
-          <Sparkles size={18} /> Community
-        </a>
-      </nav>
-
-      <div className="mb-3 mt-8 px-3 text-[10px] font-bold tracking-[2px] text-slate-500">
-        PREFERENCES
-      </div>
-      <a onClick={() => setMobileMenu(false)} className="nav-link" href="/settings">
-        <Settings size={18} /> Settings
-      </a>
-
-      <div className="mt-auto pt-6">
-        <div className="rounded-2xl border border-blue-400/15 bg-gradient-to-br from-blue-500/10 to-indigo-500/5 p-4">
-          <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-blue-200">
-            <Sparkles size={16} /> Weather insights
-          </div>
-          <p className="text-xs leading-5 text-slate-400">
-            Smarter weather decisions start with reliable data.
-          </p>
-          <div className="mt-3 text-[10px] text-slate-500">POWERED BY OPEN-METEO</div>
-        </div>
-        {isOwner && (
-          <div className="mt-4 border-t border-white/[.07] pt-4">
-            <a
-              onClick={() => setMobileMenu(false)}
-              className="nav-link text-amber-300"
-              href="/admin"
-            >
-              <Settings size={18} /> Owner Admin Control
-            </a>
-          </div>
-        )}
-      </div>
-    </>
-  );
-
   return (
     <main className="weather-shell min-h-screen">
       <div className="mx-auto flex min-h-screen max-w-[1600px]">
-        {/* Persistent desktop sidebar (>= lg) */}
-        <aside
-          aria-label="Primary navigation"
-          className="ww-sidebar flex-col border-r border-white/[.08] bg-[#071122]/98 p-5"
-        >
-          {sidebarContent}
-        </aside>
-
-        {/* Portal mobile sidebar drawer (< lg) so it sits cleanly above WallpaperManager and every dashboard section */}
-        {mobileMenu &&
-          typeof document !== "undefined" &&
-          createPortal(
-            <>
-              <button
-                type="button"
-                aria-label="Close navigation menu"
-                onClick={() => setMobileMenu(false)}
-                style={{ zIndex: 9000 }}
-                className="fixed inset-0 bg-black/70 backdrop-blur-xs lg:hidden"
-              />
-              <aside
-                id="ww-mobile-sidebar"
-                aria-label="Mobile navigation"
-                style={{ zIndex: 9100 }}
-                className="ww-sidebar ww-sidebar-open flex-col border-r border-white/[.12] bg-[#071122]/98 p-5 lg:hidden"
-              >
-                {sidebarContent}
-              </aside>
-            </>,
-            document.body
-          )}
+        <AppSidebar
+          mobileOpen={mobileMenu}
+          onCloseMobile={() => setMobileMenu(false)}
+          isOwner={isOwner}
+        />
 
         {/* Main dashboard content */}
         <section className="content px-3.5 py-4 sm:px-6 lg:px-9">

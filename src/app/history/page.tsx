@@ -1,10 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import {
-  ArrowLeft,
-  History,
   RefreshCw,
   Thermometer,
   Droplets,
@@ -12,6 +9,7 @@ import {
   CalendarDays,
   MapPin,
 } from "lucide-react";
+import AppShell from "@/components/AppShell";
 import {
   ResponsiveContainer,
   LineChart,
@@ -165,46 +163,36 @@ export default function HistoryPage() {
   }));
 
   return (
-    <main className="weather-shell min-h-screen p-5 sm:p-8">
-      <div className="mx-auto max-w-6xl">
-        <Link
-          href="/"
-          className="mb-7 inline-flex items-center gap-2 text-sm text-slate-400 hover:text-white"
-        >
-          <ArrowLeft size={17} /> Back to Dashboard
-        </Link>
-
-        <section className="panel mb-6 p-6 sm:p-8">
-          <div className="mb-4 flex items-center gap-3 text-blue-300">
-            <History size={30} />
-            <span className="text-sm font-semibold tracking-wider">CLIMATE INTELLIGENCE</span>
-          </div>
-          <h1 className="text-3xl font-bold text-white">Historical Weather</h1>
-          <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-300">
-            <MapPin size={15} className="text-blue-400" />
-            <span>Explore observed historical weather estimates for {location.fullLabel}.</span>
-          </p>
-
-          <div className="mt-5 flex flex-wrap items-center gap-3">
-            <select
-              aria-label="History duration"
-              value={days}
-              onChange={(e) => setDays(e.target.value)}
-              className="rounded-xl border border-white/10 bg-slate-900 px-4 py-3 text-sm text-white"
-            >
-              <option value="7">Last 7 days</option>
-              <option value="14">Last 14 days</option>
-              <option value="30">Last 30 days</option>
-            </select>
-            <button
-              type="button"
-              onClick={() => setReloadToken((prev) => prev + 1)}
-              className="primary-btn inline-flex items-center gap-2"
-            >
-              <RefreshCw size={16} /> Refresh
-            </button>
-          </div>
-        </section>
+    <AppShell
+      eyebrow="CLIMATE INTELLIGENCE"
+      title="Historical Weather"
+      subtitle={`Observed historical weather estimates for ${location.fullLabel}.`}
+      headerRight={
+        <div className="flex items-center gap-2">
+          <select
+            aria-label="History duration"
+            value={days}
+            onChange={(e) => setDays(e.target.value)}
+            className="h-10 rounded-xl border border-white/15 bg-slate-900 px-3 text-xs text-white"
+          >
+            <option value="7">Last 7 days</option>
+            <option value="14">Last 14 days</option>
+            <option value="30">Last 30 days</option>
+          </select>
+          <button
+            type="button"
+            onClick={() => setReloadToken((prev) => prev + 1)}
+            className="primary-btn inline-flex h-10 items-center gap-2 text-xs"
+          >
+            <RefreshCw size={15} className={loading ? "animate-spin" : ""} /> Refresh
+          </button>
+        </div>
+      }
+    >
+      <div className="mb-5 flex items-center gap-2 text-xs text-slate-400">
+        <MapPin size={14} className="text-blue-400" />
+        <span>Location: <strong className="text-white">{location.fullLabel}</strong></span>
+      </div>
 
         {loading && (
           <p className="py-12 text-center text-slate-400">Loading historical records...</p>
@@ -328,7 +316,6 @@ export default function HistoryPage() {
           Historical records are provided by the Open-Meteo Historical Weather API. Values are
           model-based historical estimates and may differ from local weather station observations.
         </p>
-      </div>
-    </main>
+    </AppShell>
   );
 }

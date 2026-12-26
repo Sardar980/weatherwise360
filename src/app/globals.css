@@ -1140,3 +1140,155 @@ body {
     padding: 10px;
   }
 }
+
+/* ===== WEATHERWISE 360 | PREMIUM MODULE DESIGN SYSTEM & LIGHT THEME ===== */
+.ww-glass-card {
+  background: linear-gradient(155deg, rgba(17, 30, 52, 0.9), rgba(9, 17, 33, 0.94));
+  border: 1px solid rgba(148, 197, 255, 0.14);
+  border-radius: 22px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.28), inset 0 1px rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(18px);
+  transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.ww-glass-card:hover {
+  border-color: rgba(148, 197, 255, 0.24);
+}
+
+/* Subtle active nav left accent indicator */
+.nav-link.active {
+  background: linear-gradient(90deg, rgba(56, 189, 248, 0.18), rgba(99, 125, 255, 0.1));
+  border: 1px solid rgba(96, 165, 250, 0.28);
+  color: #f0f7ff;
+  font-weight: 600;
+}
+
+/* Animated Weather Studio atmospheric backdrops */
+.ww-atmo-banner {
+  position: relative;
+  overflow: hidden;
+  border-radius: 26px;
+  border: 1px solid rgba(165, 212, 255, 0.24);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.36);
+}
+
+.ww-atmo-clear-day {
+  background: radial-gradient(circle at 82% 18%, rgba(251, 191, 36, 0.32), transparent 42%),
+    linear-gradient(135deg, #0b2447 0%, #15457a 52%, #0c2344 100%);
+}
+
+.ww-atmo-clear-night {
+  background: radial-gradient(circle at 80% 22%, rgba(129, 140, 248, 0.3), transparent 44%),
+    linear-gradient(135deg, #050b1c 0%, #0d1a3a 55%, #071022 100%);
+}
+
+.ww-atmo-partly-cloudy {
+  background: radial-gradient(circle at 78% 20%, rgba(125, 211, 252, 0.24), transparent 45%),
+    linear-gradient(135deg, #0c1f3d 0%, #18365c 52%, #0a172c 100%);
+}
+
+.ww-atmo-overcast,
+.ww-atmo-fog {
+  background: radial-gradient(circle at 75% 25%, rgba(148, 163, 184, 0.22), transparent 48%),
+    linear-gradient(135deg, #131d2e 0%, #1e2d44 52%, #0c1422 100%);
+}
+
+.ww-atmo-rain {
+  background: radial-gradient(circle at 78% 18%, rgba(56, 189, 248, 0.25), transparent 45%),
+    linear-gradient(135deg, #08182e 0%, #102e4f 52%, #071324 100%);
+}
+
+.ww-atmo-snow {
+  background: radial-gradient(circle at 80% 20%, rgba(224, 242, 254, 0.28), transparent 46%),
+    linear-gradient(135deg, #0f223a 0%, #1d3c5e 52%, #0d1b30 100%);
+}
+
+.ww-atmo-storm {
+  background: radial-gradient(circle at 80% 18%, rgba(167, 139, 250, 0.28), transparent 44%),
+    linear-gradient(135deg, #0b1024 0%, #1e1b44 52%, #090e1e 100%);
+}
+
+.ww-atmo-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 25% 0%, rgba(255, 255, 255, 0.08), transparent 55%);
+  animation: ww-atmo-pulse 9s ease-in-out infinite alternate;
+}
+
+@keyframes ww-atmo-pulse {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ww-atmo-sheen {
+    animation: none;
+  }
+}
+
+/* Crisp, accessible Light Theme for internal modules (never overrides Home Dashboard dark identity) */
+.ww-surface-light {
+  background: linear-gradient(180deg, #eef4fc 0%, #e4edf8 100%) !important;
+  color: #0f172a !important;
+}
+
+.ww-surface-light .content h1,
+.ww-surface-light .content h2,
+.ww-surface-light .content h3,
+.ww-surface-light .content .text-white {
+  color: #0f172a !important;
+}
+
+.ww-surface-light .content .text-slate-200,
+.ww-surface-light .content .text-slate-300 {
+  color: #1e293b !important;
+}
+
+.ww-surface-light .content .text-slate-400,
+.ww-surface-light .content .text-slate-500 {
+  color: #475569 !important;
+}
+
+.ww-surface-light .panel,
+.ww-surface-light .ww-glass-card,
+.ww-surface-light .metric-card {
+  background: rgba(255, 255, 255, 0.92) !important;
+  border-color: rgba(15, 23, 42, 0.1) !important;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.07) !important;
+}
+
+.ww-surface-light .ww-atmo-banner,
+.ww-surface-light .ww-atmo-banner h1,
+.ww-surface-light .ww-atmo-banner h2,
+.ww-surface-light .ww-atmo-banner .text-white {
+  color: #ffffff !important;
+}
+
+.ww-surface-light .ww-atmo-banner .text-slate-200,
+.ww-surface-light .ww-atmo-banner .text-slate-300,
+.ww-surface-light .ww-atmo-banner .text-slate-400 {
+  color: #dbeafe !important;
+}
+
+.ww-surface-light .content header {
+  border-bottom-color: rgba(15, 23, 42, 0.1) !important;
+}
+
+.ww-surface-light .content button.border-white\/15,
+.ww-surface-light .content a.border-white\/15 {
+  border-color: rgba(15, 23, 42, 0.16) !important;
+  background: rgba(255, 255, 255, 0.85) !important;
+  color: #0f172a !important;
+}
+
+.ww-surface-light .content select,
+.ww-surface-light .content input:not([type="range"]):not([type="checkbox"]) {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border-color: rgba(15, 23, 42, 0.18) !important;
+}

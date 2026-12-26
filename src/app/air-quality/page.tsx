@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
-import { ArrowLeft, Wind, Activity, RefreshCw, ShieldCheck, MapPin } from "lucide-react";
+import { Activity, RefreshCw, ShieldCheck, MapPin } from "lucide-react";
+import AppShell from "@/components/AppShell";
 import {
   ActiveLocation,
   FALLBACK_LOCATION,
@@ -127,84 +127,74 @@ export default function AirQualityPage() {
   ] as const;
 
   return (
-    <main className="weather-shell min-h-screen p-5 sm:p-8">
-      <div className="mx-auto max-w-6xl">
-        <Link
-          href="/"
-          className="mb-7 inline-flex items-center gap-2 text-sm text-slate-400 hover:text-white"
+    <AppShell
+      eyebrow="ENVIRONMENTAL INTELLIGENCE"
+      title="Air Quality Monitor"
+      subtitle={`Live atmospheric pollution measurements for ${location.fullLabel}.`}
+      headerRight={
+        <button
+          type="button"
+          onClick={() => setReloadToken((prev) => prev + 1)}
+          className="primary-btn inline-flex h-10 items-center gap-2 text-xs"
         >
-          <ArrowLeft size={17} /> Back to Dashboard
-        </Link>
-
-        <section className="panel mb-6 p-6 sm:p-8">
-          <div className="mb-4 flex items-center gap-3 text-emerald-300">
-            <Wind size={30} />
-            <span className="text-sm font-semibold tracking-wider">ENVIRONMENTAL INTELLIGENCE</span>
-          </div>
-          <h1 className="text-3xl font-bold text-white">Air Quality Monitor</h1>
-          <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-300">
-            <MapPin size={15} className="text-emerald-300" />
-            <span>Live atmospheric pollution measurements for {location.fullLabel}.</span>
-          </p>
-          <button
-            type="button"
-            onClick={() => setReloadToken((prev) => prev + 1)}
-            className="primary-btn mt-5 inline-flex items-center gap-2"
-          >
-            <RefreshCw size={16} /> Refresh readings
-          </button>
-        </section>
-
-        {loading && (
-          <p className="py-12 text-center text-slate-400">Loading air quality readings...</p>
-        )}
-        {error && <p className="py-8 text-center text-amber-300">{error}</p>}
-
-        {data && status && (
-          <>
-            <section className="panel mb-6 p-7">
-              <div className="flex flex-wrap items-center justify-between gap-5">
-                <div>
-                  <p className="text-sm text-slate-400">United States Air Quality Index</p>
-                  <h2 className="mt-2 text-5xl font-bold text-white">
-                    {Math.round(data.us_aqi ?? 0)}
-                  </h2>
-                  <p className="mt-2 text-lg font-semibold text-emerald-300">{status.label}</p>
-                </div>
-                <div className="grid h-20 w-20 place-items-center rounded-2xl bg-emerald-500/10 text-emerald-300">
-                  <Activity size={42} />
-                </div>
-              </div>
-              <p className="mt-5 rounded-xl border border-white/10 bg-white/[.03] p-4 text-sm leading-6 text-slate-300">
-                {status.advice}
-              </p>
-            </section>
-
-            <h2 className="mb-4 text-xl font-semibold text-white">Pollutant measurements</h2>
-            <div className="weather-grid mb-6">
-              {metrics.map(([label, value, unit]) => (
-                <article className="metric-card" key={label}>
-                  <p className="text-sm text-slate-400">{label}</p>
-                  <p className="mt-3 text-2xl font-bold text-white">
-                    {value === undefined ? "—" : Number(value).toFixed(1)}
-                  </p>
-                  <p className="mt-1 text-xs text-slate-500">{unit}</p>
-                </article>
-              ))}
-            </div>
-          </>
-        )}
-
-        <section className="panel p-5">
-          <div className="flex items-start gap-3">
-            <ShieldCheck className="shrink-0 text-blue-300" />
-            <p className="text-xs leading-6 text-slate-400">
-              Data provided by Open-Meteo Air Quality API. These readings are model-based estimates,
-              not a substitute for official monitoring stations or medical advice.
-            </p>
-          </div>
-        </section>
+          <RefreshCw size={15} className={loading ? "animate-spin" : ""} /> Refresh
+        </button>
+      }
+    >
+      <div className="mb-5 flex items-center gap-2 text-xs text-slate-400">
+        <MapPin size={14} className="text-emerald-300" />
+        <span>Monitoring location: <strong className="text-white">{location.fullLabel}</strong></span>
       </div>
-    </main>
+
+      {loading && (
+        <p className="py-12 text-center text-slate-400">Loading air quality readings...</p>
+      )}
+      {error && <p className="py-8 text-center text-amber-300">{error}</p>}
+
+      {data && status && (
+        <>
+          <section className="ww-glass-card mb-6 p-7">
+            <div className="flex flex-wrap items-center justify-between gap-5">
+              <div>
+                <p className="text-sm text-slate-400">United States Air Quality Index</p>
+                <h2 className="mt-2 text-5xl font-bold text-white">
+                  {Math.round(data.us_aqi ?? 0)}
+                </h2>
+                <p className="mt-2 text-lg font-semibold text-emerald-300">{status.label}</p>
+              </div>
+              <div className="grid h-20 w-20 place-items-center rounded-2xl bg-emerald-500/10 text-emerald-300">
+                <Activity size={42} />
+              </div>
+            </div>
+            <p className="mt-5 rounded-xl border border-white/10 bg-white/[.03] p-4 text-sm leading-6 text-slate-300">
+              {status.advice}
+            </p>
+          </section>
+
+          <h2 className="mb-4 text-xl font-semibold text-white">Pollutant measurements</h2>
+          <div className="weather-grid mb-6">
+            {metrics.map(([label, value, unit]) => (
+              <article className="metric-card" key={label}>
+                <p className="text-sm text-slate-400">{label}</p>
+                <p className="mt-3 text-2xl font-bold text-white">
+                  {value === undefined ? "—" : Number(value).toFixed(1)}
+                </p>
+                <p className="mt-1 text-xs text-slate-500">{unit}</p>
+              </article>
+            ))}
+          </div>
+        </>
+      )}
+
+      <section className="ww-glass-card p-5">
+        <div className="flex items-start gap-3">
+          <ShieldCheck className="shrink-0 text-blue-300" />
+          <p className="text-xs leading-6 text-slate-400">
+            Data provided by Open-Meteo Air Quality API. These readings are model-based estimates,
+            not a substitute for official monitoring stations or medical advice.
+          </p>
+        </div>
+      </section>
+    </AppShell>
   );
 }

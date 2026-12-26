@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowLeft,
   CloudSun,
   Wind,
   Sun,
@@ -17,6 +16,7 @@ import {
   Sparkles,
   LoaderCircle,
 } from "lucide-react";
+import AppShell from "@/components/AppShell";
 import {
   ActiveLocation,
   FALLBACK_LOCATION,
@@ -231,109 +231,99 @@ export default function ModulePage({ name }: { name: string }) {
   const daily = weather?.daily;
 
   return (
-    <main className="weather-shell min-h-screen p-5 sm:p-8">
-      <div className="mx-auto max-w-6xl">
-        <Link
-          href="/"
-          className="mb-8 inline-flex items-center gap-2 text-sm text-slate-400 hover:text-white"
+    <AppShell
+      eyebrow="WEATHERWISE 360 MODULE"
+      title={moduleInfo.title}
+      subtitle={moduleInfo.subtitle}
+      headerRight={
+        <button
+          type="button"
+          onClick={() => setReloadToken((prev) => prev + 1)}
+          className="primary-btn inline-flex h-10 items-center gap-2 text-xs"
         >
-          <ArrowLeft size={17} /> Back to WeatherWise 360
-        </Link>
-
-        <div className="panel mb-6 p-6 sm:p-8">
-          <div className="mb-5 grid h-14 w-14 place-items-center rounded-2xl bg-blue-500/15 text-blue-300">
-            <Icon size={29} />
-          </div>
-          <h1 className="text-3xl font-bold text-white">{moduleInfo.title}</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">{moduleInfo.subtitle}</p>
-          <div className="mt-5 flex flex-wrap gap-3">
-            <button
-              type="button"
-              onClick={() => setReloadToken((prev) => prev + 1)}
-              className="primary-btn inline-flex items-center gap-2"
-            >
-              <RefreshCw size={16} /> Refresh live data
-            </button>
-            <span className="rounded-xl border border-white/10 px-4 py-3 text-xs text-slate-300">
-              Location: {location.fullLabel}
-            </span>
-          </div>
+          <RefreshCw size={15} className={loading ? "animate-spin" : ""} /> Refresh live data
+        </button>
+      }
+    >
+      <div className="mb-5 flex flex-wrap items-center gap-3">
+        <div className="grid h-10 w-10 place-items-center rounded-xl bg-blue-500/15 text-blue-300">
+          <Icon size={20} />
         </div>
+        <span className="rounded-xl border border-white/10 px-4 py-2 text-xs text-slate-300">
+          Location: <strong className="text-white">{location.fullLabel}</strong>
+        </span>
+      </div>
 
-        <div className="panel mb-6 p-6">
-          <div className="mb-5 flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-white">Live data preview</h2>
-            {loading && <LoaderCircle className="animate-spin text-blue-400" />}
-          </div>
-          {error && <p className="text-sm text-amber-300">{error}</p>}
-          {!loading && current && (
-            <div className="weather-grid">
-              {Object.entries(current).map(([key, value]) => (
-                <div className="metric-card" key={key}>
-                  <p className="text-xs capitalize text-slate-400">{key.replaceAll("_", " ")}</p>
-                  <p className="mt-2 text-2xl font-bold text-white">{String(value)}</p>
-                </div>
-              ))}
-              {daily?.time?.slice(0, 7).map((date: string, i: number) => (
-                <div className="metric-card" key={date}>
-                  <p className="text-xs text-slate-400">{date}</p>
-                  <p className="mt-2 text-lg font-bold text-white">
-                    {daily.temperature_2m_max?.[i]}° / {daily.temperature_2m_min?.[i]}°
-                  </p>
-                  {daily.precipitation_probability_max && (
-                    <p className="mt-1 text-xs text-blue-300">
-                      Rain: {daily.precipitation_probability_max[i]}%
-                    </p>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-          {!loading && !current && !error && daily && (
-            <div className="weather-grid">
-              {daily.time?.map((date: string, i: number) => (
-                <div className="metric-card" key={date}>
-                  <p className="text-xs text-slate-400">{date}</p>
-                  <p className="mt-2 text-lg font-bold text-white">
-                    {daily.temperature_2m_max?.[i]}° / {daily.temperature_2m_min?.[i]}°
-                  </p>
-                  <p className="text-xs text-slate-400">
-                    Rainfall: {daily.precipitation_sum?.[i] ?? 0} mm
-                  </p>
-                </div>
-              ))}
-            </div>
-          )}
+      <div className="ww-glass-card mb-6 p-6">
+        <div className="mb-5 flex items-center justify-between">
+          <h2 className="text-lg font-semibold text-white">Live data preview</h2>
+          {loading && <LoaderCircle className="animate-spin text-blue-400" />}
         </div>
-
-        <div className="panel mb-6 p-6">
-          <h2 className="mb-5 text-lg font-semibold text-white">Module capabilities</h2>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {moduleInfo.features.map((feature) => (
-              <div
-                key={feature}
-                className="flex items-center gap-3 rounded-xl border border-white/[.07] bg-white/[.02] p-4 text-sm text-slate-300"
-              >
-                <Sparkles size={17} className="shrink-0 text-blue-400" /> {feature}
+        {error && <p className="text-sm text-amber-300">{error}</p>}
+        {!loading && current && (
+          <div className="weather-grid">
+            {Object.entries(current).map(([key, value]) => (
+              <div className="metric-card" key={key}>
+                <p className="text-xs capitalize text-slate-400">{key.replaceAll("_", " ")}</p>
+                <p className="mt-2 text-2xl font-bold text-white">{String(value)}</p>
+              </div>
+            ))}
+            {daily?.time?.slice(0, 7).map((date: string, i: number) => (
+              <div className="metric-card" key={date}>
+                <p className="text-xs text-slate-400">{date}</p>
+                <p className="mt-2 text-lg font-bold text-white">
+                  {daily.temperature_2m_max?.[i]}° / {daily.temperature_2m_min?.[i]}°
+                </p>
+                {daily.precipitation_probability_max && (
+                  <p className="mt-1 text-xs text-blue-300">
+                    Rain: {daily.precipitation_probability_max[i]}%
+                  </p>
+                )}
               </div>
             ))}
           </div>
-        </div>
-
-        <div className="flex flex-wrap gap-3">
-          {moduleInfo.links.map((link) => (
-            <Link key={link.href} href={link.href} className="primary-btn">
-              {link.label}
-            </Link>
-          ))}
-          <Link href="/maps" className="primary-btn inline-flex items-center gap-2">
-            <Map size={16} /> Open Weather Map
-          </Link>
-        </div>
-        <p className="mt-8 text-center text-xs text-slate-600">
-          WeatherWise 360 · Developed by Mobeen Ul Islam
-        </p>
+        )}
+        {!loading && !current && !error && daily && (
+          <div className="weather-grid">
+            {daily.time?.map((date: string, i: number) => (
+              <div className="metric-card" key={date}>
+                <p className="text-xs text-slate-400">{date}</p>
+                <p className="mt-2 text-lg font-bold text-white">
+                  {daily.temperature_2m_max?.[i]}° / {daily.temperature_2m_min?.[i]}°
+                </p>
+                <p className="text-xs text-slate-400">
+                  Rainfall: {daily.precipitation_sum?.[i] ?? 0} mm
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
-    </main>
+
+      <div className="ww-glass-card mb-6 p-6">
+        <h2 className="mb-5 text-lg font-semibold text-white">Module capabilities</h2>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {moduleInfo.features.map((feature) => (
+            <div
+              key={feature}
+              className="flex items-center gap-3 rounded-xl border border-white/[.07] bg-white/[.02] p-4 text-sm text-slate-300"
+            >
+              <Sparkles size={17} className="shrink-0 text-blue-400" /> {feature}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="flex flex-wrap gap-3">
+        {moduleInfo.links.map((link) => (
+          <Link key={link.href} href={link.href} className="primary-btn">
+            {link.label}
+          </Link>
+        ))}
+        <Link href="/maps" className="primary-btn inline-flex items-center gap-2">
+          <Map size={16} /> Open Weather Map
+        </Link>
+      </div>
+    </AppShell>
   );
 }

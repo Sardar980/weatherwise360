@@ -1,8 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
-import { ArrowLeft, Plane, Search, MapPin, Thermometer, Wind, Droplets, CalendarDays } from "lucide-react";
+import {
+  Search,
+  MapPin,
+  Thermometer,
+  Wind,
+  Droplets,
+  CalendarDays,
+} from "lucide-react";
+import AppShell from "@/components/AppShell";
 
 type WeatherDay = {
   time: string[];
@@ -30,7 +37,9 @@ export default function TravelPlannerPage() {
 
     try {
       const geo = await fetch(
-        `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=en&format=json`
+        `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(
+          city
+        )}&count=1&language=en&format=json`
       );
 
       if (!geo.ok) throw new Error("Location service unavailable");
@@ -43,7 +52,8 @@ export default function TravelPlannerPage() {
       const params = new URLSearchParams({
         latitude: String(location.latitude),
         longitude: String(location.longitude),
-        daily: "temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,weather_code",
+        daily:
+          "temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,weather_code",
         forecast_days: "16",
         timezone: "auto",
       });
@@ -63,90 +73,86 @@ export default function TravelPlannerPage() {
   }
 
   return (
-    <main className="weather-shell min-h-screen p-5 sm:p-8">
-      <div className="mx-auto max-w-6xl">
-        <Link href="/" className="mb-7 inline-flex items-center gap-2 text-sm text-slate-400 hover:text-white">
-          <ArrowLeft size={17} /> Back to Dashboard
-        </Link>
+    <AppShell
+      eyebrow="SMART TRAVEL WEATHER"
+      title="Travel Weather Planner"
+      subtitle="Check 16-day weather conditions before travelling to your destination."
+    >
+      <section className="ww-glass-card mb-6 p-6">
+        <form onSubmit={searchWeather} className="flex flex-col gap-3 sm:flex-row">
+          <input
+            value={city}
+            onChange={(e) => setCity(e.target.value)}
+            placeholder="Enter destination city, e.g. Istanbul, Dubai, London"
+            className="min-w-0 flex-1 rounded-xl border border-white/10 bg-slate-900 px-4 py-3 text-white outline-none focus:border-sky-400"
+          />
+          <button
+            type="submit"
+            disabled={loading}
+            className="primary-btn inline-flex items-center justify-center gap-2 disabled:opacity-50"
+          >
+            <Search size={17} /> {loading ? "Searching..." : "Check destination"}
+          </button>
+        </form>
+      </section>
 
-        <section className="panel mb-6 p-6 sm:p-8">
-          <div className="mb-4 flex items-center gap-3 text-sky-300">
-            <Plane size={30} />
-            <span className="text-sm font-semibold tracking-wider">SMART TRAVEL WEATHER</span>
-          </div>
-          <h1 className="text-3xl font-bold text-white">Travel Weather Planner</h1>
-          <p className="mt-2 text-sm text-slate-400">
-            Check weather conditions before travelling to your destination.
-          </p>
+      {error && <p className="py-6 text-center text-amber-300">{error}</p>}
+      {loading && <p className="py-8 text-center text-slate-400">Loading destination forecast...</p>}
 
-          <form onSubmit={searchWeather} className="mt-6 flex flex-col gap-3 sm:flex-row">
-            <input
-              value={city}
-              onChange={(e) => setCity(e.target.value)}
-              placeholder="Enter destination city, e.g. Istanbul"
-              className="min-w-0 flex-1 rounded-xl border border-white/10 bg-slate-900 px-4 py-3 text-white outline-none focus:border-sky-400"
-            />
-            <button disabled={loading} className="primary-btn inline-flex items-center justify-center gap-2 disabled:opacity-50">
-              <Search size={17} /> {loading ? "Searching..." : "Check destination"}
-            </button>
-          </form>
-        </section>
-
-        {error && <p className="py-6 text-center text-amber-300">{error}</p>}
-        {loading && <p className="py-8 text-center text-slate-400">Loading destination forecast...</p>}
-
-        {weather && (
-          <>
-            <section className="panel mb-6 p-6">
-              <div className="flex items-center gap-3">
-                <MapPin className="text-sky-300" />
-                <div>
-                  <p className="text-xs text-slate-400">Selected destination</p>
-                  <h2 className="text-xl font-bold text-white">{destination}</h2>
-                </div>
+      {weather && (
+        <>
+          <section className="ww-glass-card mb-6 p-6">
+            <div className="flex items-center gap-3">
+              <MapPin className="text-sky-300" />
+              <div>
+                <p className="text-xs text-slate-400">Selected destination</p>
+                <h2 className="text-xl font-bold text-white">{destination}</h2>
               </div>
-              <p className="mt-3 text-sm text-slate-400">
-                Daily forecast for the next 16 days. Forecasts are estimates and may change.
-              </p>
-            </section>
-
-            <div className="weather-grid">
-              {weather.time.map((date, index) => (
-                <article key={date} className="metric-card">
-                  <div className="mb-4 flex items-center gap-2 text-sky-300">
-                    <CalendarDays size={17} />
-                    <span className="text-sm font-semibold">
-                      {new Date(date + "T12:00:00").toLocaleDateString("en-US", {
-                        weekday: "short",
-                        day: "numeric",
-                        month: "short",
-                      })}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Thermometer size={18} className="text-orange-300" />
-                    <p className="text-xl font-bold text-white">
-                      {Math.round(weather.temperature_2m_max[index])}° / {Math.round(weather.temperature_2m_min[index])}°
-                    </p>
-                  </div>
-                  <div className="mt-3 flex items-center gap-2 text-sm text-slate-300">
-                    <Droplets size={16} className="text-blue-300" />
-                    Rain chance: {weather.precipitation_probability_max[index]}%
-                  </div>
-                  <div className="mt-2 flex items-center gap-2 text-sm text-slate-300">
-                    <Wind size={16} className="text-cyan-300" />
-                    Wind: {Math.round(weather.wind_speed_10m_max[index])} km/h
-                  </div>
-                </article>
-              ))}
             </div>
-          </>
-        )}
+            <p className="mt-3 text-sm text-slate-400">
+              Daily forecast for the next 16 days. Forecasts are estimates and may change.
+            </p>
+          </section>
 
-        <p className="mt-6 text-xs leading-6 text-slate-500">
-          Weather data by Open-Meteo. This planner provides forecast information, not guaranteed travel conditions.
-        </p>
-      </div>
-    </main>
+          <div className="weather-grid">
+            {weather.time.map((date, index) => (
+              <article key={date} className="metric-card">
+                <div className="mb-4 flex items-center gap-2 text-sky-300">
+                  <CalendarDays size={17} />
+                  <span className="text-sm font-semibold">
+                    {new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", {
+                      weekday: "short",
+                      day: "numeric",
+                      month: "short",
+                      timeZone: "UTC",
+                    })}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Thermometer size={18} className="text-orange-300" />
+                  <p className="text-xl font-bold text-white">
+                    {Math.round(weather.temperature_2m_max[index])}° /{" "}
+                    {Math.round(weather.temperature_2m_min[index])}°
+                  </p>
+                </div>
+                <div className="mt-3 flex items-center gap-2 text-sm text-slate-300">
+                  <Droplets size={16} className="text-blue-300" />
+                  Rain chance: {weather.precipitation_probability_max[index]}%
+                </div>
+                <div className="mt-2 flex items-center gap-2 text-sm text-slate-300">
+                  <Wind size={16} className="text-cyan-300" />
+                  Wind: {Math.round(weather.wind_speed_10m_max[index])} km/h
+                </div>
+              </article>
+            ))}
+          </div>
+        </>
+      )}
+
+      <p className="mt-6 text-xs leading-6 text-slate-500">
+        Weather data by Open-Meteo. This planner provides forecast information, not guaranteed
+        travel conditions.
+      </p>
+    </AppShell>
   );
 }

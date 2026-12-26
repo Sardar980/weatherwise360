@@ -1,9 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import {
-  ArrowLeft,
   CalendarDays,
   Clock3,
   LoaderCircle,
@@ -13,6 +11,7 @@ import {
   Sun,
   Sunrise,
 } from "lucide-react";
+import AppShell from "@/components/AppShell";
 import PrayerTimesWidget from "@/components/PrayerTimesWidget";
 import {
   ActiveLocation,
@@ -221,14 +220,11 @@ export default function PrayerCalendarPage() {
   };
 
   return (
-    <main className="weather-shell min-h-screen p-4 sm:p-7">
-      <div className="mx-auto max-w-6xl">
-        <Link
-          href="/"
-          className="mb-6 inline-flex items-center gap-2 text-sm text-blue-200 no-underline hover:text-white"
-        >
-          <ArrowLeft size={16} /> Back to WeatherWise 360
-        </Link>
+    <AppShell
+      eyebrow="ISLAMIC LIFE & CALENDAR"
+      title="Prayer Times & Hijri Calendar"
+      subtitle={`${location.fullLabel}${hijri ? ` · ${hijri.day} ${hijri.month.en} ${hijri.year} AH` : ""}`}
+    >
 
         <section className="panel relative mb-6 overflow-hidden p-6 sm:p-9">
           <div className="pointer-events-none absolute -right-12 -top-20 h-72 w-72 rounded-full bg-amber-400/10 blur-3xl" />
@@ -390,11 +386,6 @@ export default function PrayerCalendarPage() {
             Prayer calculations and Hijri calendar data are provided by AlAdhan. Local moon-sighting announcements may differ by one day.
           </p>
         </section>
-
-        <footer className="py-6 text-center text-xs text-slate-500">
-          WeatherWise 360 · Created by Sardar Mobeen
-        </footer>
-      </div>
-    </main>
+    </AppShell>
   );
 }
