@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Globe, { GlobeMethods } from "react-globe.gl";
 import {
@@ -1046,16 +1047,20 @@ export default function GlobeWeather() {
           </div>
 
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-            {countryDirectory.map((c) => (
-              <button
-                key={c.name}
-                type="button"
-                onClick={() => selectCountryPolygon(c.feature)}
-                className="min-h-[40px] truncate rounded-xl border border-white/10 bg-white/[.04] px-3 py-2 text-left text-xs font-medium text-slate-200 transition hover:border-sky-400/50 hover:bg-sky-500/15"
-              >
-                🌍 {c.name}
-              </button>
-            ))}
+            {countryDirectory.map((c) => {
+              const [cLat, cLng] = getCountryCenter(c.feature);
+              return (
+                <Link
+                  key={c.name}
+                  href={`/globe/explore?type=country&name=${encodeURIComponent(
+                    c.name
+                  )}&lat=${cLat.toFixed(4)}&lng=${cLng.toFixed(4)}`}
+                  className="flex min-h-[40px] items-center truncate rounded-xl border border-white/10 bg-white/[.04] px-3 py-2 text-left text-xs font-medium text-slate-200 transition hover:border-cyan-400/60 hover:bg-cyan-500/15"
+                >
+                  <span className="truncate">🌍 {c.name}</span>
+                </Link>
+              );
+            })}
           </div>
         </section>
       </div>

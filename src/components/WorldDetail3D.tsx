@@ -320,7 +320,7 @@ export default function WorldDetail3D({ type, name, lat, lng, detail }: Props) {
   const badge = isPakistan ? "🇵🇰" : name === "Brazil" ? "🇧🇷" : name === "India" ? "🇮🇳" : "🌍";
 
   return (
-    <main className="min-h-screen w-full overflow-x-clip bg-[#040a14] px-3 py-4 text-white sm:px-5">
+    <main className="relative z-10 min-h-screen w-full overflow-x-clip bg-[#040a14]/96 px-3 py-4 text-white sm:px-5">
       <div className="mx-auto w-full max-w-[1460px]">
         {/* Top Header Bar */}
         <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
