@@ -310,7 +310,6 @@ export default function Home() {
 
   useEffect(() => {
     if (!authChecked) return;
-
     let active = true;
 
     async function applyPreferences() {
@@ -329,49 +328,63 @@ export default function Home() {
           .select("temperature_unit, default_city, notifications_enabled")
           .eq("id", (await supabase.auth.getUser()).data.user?.id || "")
           .maybeSingle();
-
         if (!active) return;
-
         if (profile) {
           setUnit(profile.temperature_unit === "F" ? "F" : "C");
           setNotificationsEnabled(profile.notifications_enabled ?? true);
           defaultCity = profile.default_city || defaultCity;
         }
       }
-
       if (!active) return;
+
+      const showSelectedCity = async (message: string) => {
+        if (!active) return;
+        setAutoLocationEnabled(false);
+        try { localStorage.setItem("ww360-auto-location", "false"); } catch {}
+        await loadWeather(defaultCity);
+        if (active && message) setError(message);
+      };
 
       if (useGps && navigator.geolocation) {
         navigator.geolocation.getCurrentPosition(
           async (position) => {
+            const { latitude, longitude } = position.coords;
+            let cityName = "Your location";
+            let countryName = "";
             try {
-              const { latitude, longitude } = position.coords;
               const response = await fetch(
                 `https://geocoding-api.open-meteo.com/v1/reverse?latitude=${latitude}&longitude=${longitude}&language=en&format=json`
               );
-              const result = await response.json();
-              const detected = result.results?.[0];
-              if (!active) return;
-              if (detected?.name) {
-                const fullName = [detected.name, detected.admin1].filter(Boolean).join(", ");
-                loadWeatherByCoordinates(latitude, longitude, fullName, detected.country || "");
-              } else {
-                loadWeather(defaultCity);
+              if (response.ok) {
+                const result = await response.json();
+                const detected = result.results?.[0];
+                if (detected?.name) {
+                  cityName = [detected.name, detected.admin1].filter(Boolean).join(", ");
+                  countryName = detected.country || "";
+                }
               }
-            } catch {
-              if (active) loadWeather(defaultCity);
-            }
+            } catch {}
+            if (!active) return;
+            setAutoLocationEnabled(true);
+            try { localStorage.setItem("ww360-auto-location", "true"); } catch {}
+            await loadWeatherByCoordinates(latitude, longitude, cityName, countryName);
           },
-          () => { if (active) loadWeather(defaultCity); },
-          { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
+          (geoError) => {
+            const message = geoError.code === geoError.PERMISSION_DENIED
+              ? "Location permission was denied. Showing your selected city instead. Use the location button to try again."
+              : "Your current location could not be detected. Showing your selected city instead.";
+            void showSelectedCity(message);
+          },
+          { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }
         );
+      } else if (useGps) {
+        void showSelectedCity("Live location is not supported by this browser. Please search for a city.");
       } else {
-        loadWeather(defaultCity);
+        await loadWeather(defaultCity);
       }
     }
 
-    applyPreferences();
-
+    void applyPreferences();
     return () => { active = false; };
   }, [authChecked, authUser, supabase, loadWeather, loadWeatherByCoordinates]);
 
@@ -457,9 +470,11 @@ export default function Home() {
       (geoError) => {
         if (cancelled) return;
         if (geoError.code === geoError.PERMISSION_DENIED) {
-          setError("Location permission is off. Search for a city or enable location access.");
+          setAutoLocationEnabled(false);
+          try { localStorage.setItem("ww360-auto-location", "false"); } catch {}
+          setError("Location permission is off. Search for a city or allow location access in your browser.");
         } else {
-          setError("Waiting for a GPS location fix. Your last selected city will remain available.");
+          setError("Waiting for a GPS location fix. Your selected city remains available.");
         }
       },
       { enableHighAccuracy: true, timeout: 20000, maximumAge: 30000 }
@@ -550,12 +565,47 @@ export default function Home() {
 
   const useMyLocation = () => {
     if (!navigator.geolocation) {
-      setError("Geolocation is not supported by this browser.");
+      setAutoLocationEnabled(false);
+      setError("Geolocation is not supported by this browser. Please search for a city.");
       return;
     }
+
     setError("");
     setLoading(true);
     setAutoLocationEnabled(true);
+    try { localStorage.setItem("ww360-auto-location", "true"); } catch {}
+
+    navigator.geolocation.getCurrentPosition(
+      async (position) => {
+        const { latitude, longitude } = position.coords;
+        let cityName = "Your location";
+        let countryName = "";
+        try {
+          const response = await fetch(
+            `https://geocoding-api.open-meteo.com/v1/reverse?latitude=${latitude}&longitude=${longitude}&language=en&format=json`
+          );
+          if (response.ok) {
+            const result = await response.json();
+            const detected = result.results?.[0];
+            if (detected?.name) {
+              cityName = [detected.name, detected.admin1].filter(Boolean).join(", ");
+              countryName = detected.country || "";
+            }
+          }
+        } catch {}
+        await loadWeatherByCoordinates(latitude, longitude, cityName, countryName);
+      },
+      async (geoError) => {
+        setAutoLocationEnabled(false);
+        try { localStorage.setItem("ww360-auto-location", "false"); } catch {}
+        const message = geoError.code === geoError.PERMISSION_DENIED
+          ? "Location permission was denied. Please allow location access in your browser, or search for a city."
+          : "Your current location could not be detected. Please try again or search for a city.";
+        await loadWeather(city);
+        setError(message);
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+    );
   };
 
   const weatherAlerts = data && notificationsEnabled ? [
@@ -589,7 +639,18 @@ export default function Home() {
   return (
     <main className="weather-shell min-h-screen">
       <div className="mx-auto flex min-h-screen max-w-[1600px]">
-        <aside className={`${mobileMenu ? "fixed inset-y-0 left-0 z-50 flex" : "hidden"} sidebar flex-col border-r border-white/[.07] bg-[#0b1220] p-5 lg:flex`}>
+        {mobileMenu && (
+          <button
+            type="button"
+            aria-label="Close navigation menu"
+            onClick={() => setMobileMenu(false)}
+            className="fixed inset-0 z-[1999] bg-black/65 lg:hidden"
+          />
+        )}
+        <aside
+          id="ww-mobile-sidebar"
+          className={`${mobileMenu ? "fixed inset-y-0 left-0 z-50 flex" : "hidden"} sidebar flex-col border-r border-white/[.07] bg-[#0b1220] p-5 lg:flex`}
+        >
           <a href="/" className="mb-10 flex items-center gap-3 no-underline">
             <div className="ww-brand-icon">
               <img src="/weatherwise360-logo.svg" alt="WeatherWise 360 logo"/>
@@ -627,7 +688,14 @@ export default function Home() {
         <section className="content px-4 py-5 sm:px-7 lg:px-9">
           <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <button onClick={() => setMobileMenu(!mobileMenu)} className="rounded-xl border border-white/10 p-2 text-slate-300 lg:hidden" aria-label="Toggle menu"><Menu size={20}/></button>
+              <button
+                type="button"
+                onClick={() => setMobileMenu(!mobileMenu)}
+                className="rounded-xl border border-white/10 p-2 text-slate-300 lg:hidden"
+                aria-label={mobileMenu ? "Close menu" : "Open menu"}
+                aria-expanded={mobileMenu}
+                aria-controls="ww-mobile-sidebar"
+              ><Menu size={20}/></button>
               <div>
                 <div className="ww-date-label">{todayLabel || "Detecting your local date…"}</div>
                 <h1 className="mt-1 text-2xl font-bold tracking-tight text-white sm:text-3xl">{authUser ? `Welcome back, ${authUser.name || "there"}` : "Welcome to WeatherWise 360"}</h1>
